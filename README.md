@@ -22,6 +22,10 @@
 | Spark (SparkLend) | Ethereum | On-chain: same interface as Aave V3 |
 | Morpho Blue (opt-in) | Ethereum, Base, Arbitrum, Optimism, Polygon | Morpho's API lists which markets a wallet uses; positions are then read on-chain |
 
+## Veynt Pro (free beta)
+
+Browsers only run extensions while they're open, so [Veynt Pro](https://veynt.app/pro/) watches positions from a server and emails alerts 24/7. It adds predictive alerts (time to liquidation at the current price trend, market price vs the protocol's price feed, interest drift) and risk events (liquidation threshold or LTV cuts, paused or frozen markets). The server is a Cloudflare Worker in [`pro/`](pro/) that reuses this extension's `lib/` code. Pro stores only what alerts need (email, addresses, settings), and users can delete it anytime.
+
 ## Privacy and safety
 
 - You paste a public address. Veynt never asks for a private key, seed phrase, signature or wallet connection, and it cannot move funds.
@@ -45,7 +49,7 @@ Every few minutes (default 5) the background service worker:
 
 All ABI encoding and decoding is hand-written in `lib/abi.js`. There are no runtime dependencies.
 
-**Limit:** browsers only run extensions while they're open. If the browser is closed, there are no alerts.
+**Limit:** browsers only run extensions while they're open. If the browser is closed, the extension can't alert you ([Veynt Pro](https://veynt.app/pro/) covers that).
 
 ### Contract addresses
 
@@ -78,12 +82,14 @@ Unit tests cover decoding, alert logic, risk math (liquidation prices, what-if, 
 | `lib/reserves.js` | Per-asset reads via Multicall3 (Aave and Spark) |
 | `lib/morpho.js` | Morpho Blue market discovery and on-chain reads |
 | `lib/risk.js` | Liquidation prices, what-if, repay/add math |
+| `lib/predict.js` | Pro: time to liquidation, oracle gap, interest drift, risk events |
 | `lib/alerts.js` | When to alert (pure logic) |
 | `lib/rpc.js` | JSON-RPC client, fallbacks, Own RPC only |
 | `lib/prices.js` | Prices from DefiLlama |
 | `lib/abi.js` | Minimal ABI encoding/decoding |
 | `popup/`, `options/`, `ui/` | Toolbar dashboard and settings |
 | `tests/` | Unit tests |
+| `pro/` | Veynt Pro server (Cloudflare Worker + D1) |
 
 ## Not financial advice
 

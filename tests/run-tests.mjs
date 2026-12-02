@@ -7,6 +7,8 @@ import { apyFromRay, isStable, buildModel, liquidationPrice, hfAfterMove, toReac
 import { morphoHealth, taylorCompounded, toAssetsUp, borrowApyFromRate } from '../lib/morpho.js';
 import { aaveStyleMarkets, chainByNumber, SPARK } from '../lib/chains.js';
 import { placeName } from '../lib/format.js';
+import { hfAtPrices, oracleGap, trendPerHour, hoursToLiquidation, driftDays, reserveChanges } from '../lib/predict.js';
+import { parseReserveData } from '../lib/reserves.js';
 
 const word = (n) => BigInt(n).toString(16).padStart(64, '0');
 let passed = 0;
@@ -223,5 +225,58 @@ test('placeName labels each protocol', () => {
   assert.equal(placeName({ chainName: 'Ethereum', protocol: 'Spark' }), 'Spark · Ethereum');
   assert.equal(placeName({ chainName: 'Base', protocol: 'Morpho', market: 'cbBTC/USDC' }), 'Morpho cbBTC/USDC · Base');
 });
+
+console.log('predict.js (Pro)');
+{
+  // 10 ETH at $3,000 (LT 83%) vs 20,000 USDC: HF = 24,900 / 20,000 = 1.245
+  const assets = [
+    { symbol: 'WETH', asset: '0xA', price: 3000, supplied: 10, borrowed: 0, suppliedUsd: 30000, borrowedUsd: 0, collateral: true, ltPct: 83, borrowApy: 2, supplyApy: 2 },
+    { symbol: 'USDC', asset: '0xB', price: 1, supplied: 0, borrowed: 20000, suppliedUsd: 0, borrowedUsd: 20000, collateral: false, ltPct: 78, borrowApy: 10, supplyApy: 5 },
+  ];
+  const model = buildModel(assets, { collateralUsd: 30000, liquidationThresholdPct: 83 });
+  test('hfAtPrices: market ETH 5% lower => HF 5% lower', () => {
+    const hf = hfAtPrices(model, assets, new Map([['0xa', 2850]]));
+    assert.ok(Math.abs(hf - (28500 * 0.83) / 20000) < 1e-9);
+  });
+  test('oracleGap reports the market-vs-oracle gap per asset', () => {
+    const g = oracleGap(model, assets, new Map([['0xa', 2850], ['0xb', 1]]));
+    assert.ok(Math.abs(g.gaps.find((x) => x.symbol === 'WETH').gapPct + 5) < 1e-9);
+    assert.ok(g.hfMarket < 1.245 && g.hfMarket > 1.18);
+  });
+  test('trendPerHour: steady 2%/hour fall', () => {
+    const now = 10 * 3600e3;
+    const samples = Array.from({ length: 13 }, (_, i) => [now - (12 - i) * 5 * 60e3, 3000 * Math.exp(-0.02 * ((i * 5) / 60))]);
+    assert.ok(Math.abs(trendPerHour(samples, now) + 0.02) < 1e-9);
+    assert.equal(trendPerHour(samples.slice(-4), now), null); // too few samples
+  });
+  test('hoursToLiquidation: ln(2550/3000)/-0.02 = 8.1 h; moving away => null', () => {
+    const h = hoursToLiquidation({ price: 2550, direction: 'down' }, 3000, -0.02);
+    assert.ok(Math.abs(h - Math.log(2550 / 3000) / -0.02) < 1e-9);
+    assert.equal(hoursToLiquidation({ price: 2550, direction: 'down' }, 3000, 0.01), null);
+    assert.equal(hoursToLiquidation({ price: 2550, direction: 'down' }, 3000, -0.0001), null);
+  });
+  test('driftDays: 10% debt vs 2% collateral growth from HF 1.245 to 1.2', () => {
+    const d = driftDays(model, assets, 1.2);
+    const net = Math.log(1.02) - Math.log(1.1);
+    assert.ok(Math.abs(d - (Math.log(1.2 / 1.245) / net) * 365) < 1e-6);
+    assert.equal(driftDays(model, assets, 1.3), null); // already below target
+  });
+  test('reserveChanges: LT cut, pause, freeze', () => {
+    const prev = { ltBps: 8100, ltvBps: 7800, paused: false, frozen: false };
+    const ch = reserveChanges(prev, { ltBps: 7900, ltvBps: 7800, paused: true, frozen: true });
+    assert.deepEqual(ch.map((c) => c.kind), ['lt', 'paused', 'frozen']);
+    assert.equal(ch[0].to, 79);
+    assert.deepEqual(reserveChanges(null, prev), []);
+  });
+  test('parseReserveData reads LTV, frozen and paused bits', () => {
+    const cfg = 7500n | (8000n << 16n) | (18n << 48n) | (1n << 56n) | (1n << 57n) | (1n << 60n);
+    const hex = '0x' + [cfg, 0n, 3n * 10n ** 25n, 0n, 5n * 10n ** 25n, 0n, 0n, 4n, 0xaan, 0n, 0xbbn, 0n, 0n, 0n, 0n].map((v) => v.toString(16).padStart(64, '0')).join('');
+    const p = parseReserveData(hex);
+    assert.equal(p.ltvBps, 7500);
+    assert.equal(p.ltBps, 8000);
+    assert.equal(p.active && p.frozen && p.paused, true);
+    assert.equal(p.liquidityRate, 3n * 10n ** 25n);
+  });
+}
 
 console.log(`\n${passed} tests passed`);

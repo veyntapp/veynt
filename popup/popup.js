@@ -76,6 +76,9 @@ function render() {
   }
   if (!results?.prices?.length && !results?.pricesError) chips.append(el('span', { class: 'note', text: 'Waiting for first check…' }));
 
+  // Pro signup link carries the watched addresses after # (never sent to a server by the browser)
+  $('pro-link').href = `https://veynt.app/pro/${wallets.length ? `#w=${wallets.map((w) => w.address).join(',')}` : ''}`;
+
   // Form state
   const full = wallets.length >= MAX_WALLETS;
   $('addr').disabled = full;

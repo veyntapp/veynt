@@ -1,0 +1,19 @@
+name = "veynt-pro-test"
+main = "src/index.js"
+compatibility_date = "2026-11-25"
+[triggers]
+crons = ["*/5 * * * *"]
+[[d1_databases]]
+binding = "DB"
+database_name = "veynt-pro"
+database_id = "00000000-0000-0000-0000-000000000000"
+[vars]
+SITE_ORIGIN = "https://veynt.app"
+API_ORIGIN = "http://127.0.0.1:8787"
+EMAIL_FROM = "Veynt <alerts@veynt.app>"
+BETA_MAX_USERS = "2"
+ALLOW_MANUAL_RUN = "yes"
+TOKEN_SECRET = "test-secret-test-secret-test-secret-0123"
+RESEND_API_KEY = "re_test"
+RESEND_URL = "http://127.0.0.1:8600/resend/emails"
+FETCH_REWRITE = "{\"https://ethereum-rpc.publicnode.com\": \"http://127.0.0.1:8545/ethereum\", \"https://eth.drpc.org\": \"http://127.0.0.1:8545/ethereum\", \"https://rpc.mevblocker.io\": \"http://127.0.0.1:8545/ethereum\", \"https://arbitrum-one-rpc.publicnode.com\": \"http://127.0.0.1:8545/arbitrum\", \"https://arbitrum.drpc.org\": \"http://127.0.0.1:8545/arbitrum\", \"https://arb1.arbitrum.io/rpc\": \"http://127.0.0.1:8545/arbitrum\", \"https://base-rpc.publicnode.com\": \"http://127.0.0.1:8545/base\", \"https://base.drpc.org\": \"http://127.0.0.1:8545/base\", \"https://mainnet.base.org\": \"http://127.0.0.1:8545/base\", \"https://optimism-rpc.publicnode.com\": \"http://127.0.0.1:8545/optimism\", \"https://optimism.drpc.org\": \"http://127.0.0.1:8545/optimism\", \"https://mainnet.optimism.io\": \"http://127.0.0.1:8545/optimism\", \"https://polygon-bor-rpc.publicnode.com\": \"http://127.0.0.1:8545/polygon\", \"https://polygon.drpc.org\": \"http://127.0.0.1:8545/polygon\", \"https://1rpc.io/matic\": \"http://127.0.0.1:8545/polygon\", \"https://api.morpho.org\": \"http://127.0.0.1:8600/morpho\", \"https://coins.llama.fi\": \"http://127.0.0.1:8600/llama\"}"

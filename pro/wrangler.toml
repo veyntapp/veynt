@@ -1,0 +1,26 @@
+# Veynt Pro (beta) — Cloudflare Worker. See README.md for setup.
+name = "veynt-pro"
+main = "src/index.js"
+compatibility_date = "2026-11-25"
+workers_dev = true
+
+# The 24/7 check runs every 5 minutes
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "veynt-pro"
+database_id = "PASTE_D1_DATABASE_ID_HERE"
+
+[vars]
+SITE_ORIGIN = "https://veynt.app"
+API_ORIGIN = "https://api.veynt.app"
+EMAIL_FROM = "Veynt <alerts@veynt.app>"
+REPLY_TO = "veyntapp@gmail.com"
+BETA_MAX_USERS = "100"
+
+# Secrets (set with `npx wrangler secret put NAME`, never in this file):
+#   TOKEN_SECRET     random string, 32+ characters (signs manage links)
+#   RESEND_API_KEY   from resend.com
+# Optional, for more reliable reads: RPC_ETHEREUM, RPC_ARBITRUM, RPC_BASE, RPC_OPTIMISM, RPC_POLYGON
