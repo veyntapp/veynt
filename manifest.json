@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Veynt: Liquidation Alerts for Aave, Spark & Morpho",
+  "short_name": "Veynt",
+  "version": "0.2.3",
+  "description": "Health factor and liquidation price alerts for Aave, Spark and Morpho. Read-only: no wallet connection, no keys.",
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Veynt",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_page": "options/options.html",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "minimum_chrome_version": "120",
+  "homepage_url": "https://veynt.app"
+}

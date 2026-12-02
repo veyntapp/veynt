@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Veynt</title>
+  <link rel="stylesheet" href="../ui/theme.css" />
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="top">
+    <img src="../icons/icon48.png" alt="" class="logo" />
+    <div class="brand">
+      <div class="name">Veynt</div>
+      <div class="sub" id="updated">Not checked yet</div>
+    </div>
+    <button class="icon-btn" id="refresh" title="Check now" aria-label="Check now">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+    </button>
+    <button class="icon-btn" id="settings" title="Settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+    </button>
+  </header>
+
+  <div id="rpc-status" class="rpc-status" role="status" aria-live="polite"></div>
+
+  <main>
+    <div id="wallets"></div>
+
+    <section class="stables" id="stables-section">
+      <div class="section-title">Stablecoins</div>
+      <div class="chips" id="stables"></div>
+    </section>
+
+    <form id="add-form" autocomplete="off">
+      <div class="section-title">Watch a wallet</div>
+      <input id="addr" placeholder="0x… wallet address" spellcheck="false" />
+      <div class="row">
+        <input id="label" placeholder="Label (optional)" maxlength="24" />
+        <button type="submit" class="primary">Add</button>
+      </div>
+      <div class="form-msg" id="form-msg"></div>
+    </form>
+  </main>
+
+  <footer>
+    <div class="foot-links">
+      <a id="feedback" href="mailto:veyntapp@gmail.com" target="_blank" rel="noopener">Send feedback</a>
+      <span aria-hidden="true">·</span>
+      <a id="rate" href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf/reviews" target="_blank" rel="noopener">Rate Veynt</a>
+    </div>
+    <div class="foot-note">Read-only · never asks for keys, signatures or a wallet connection</div>
+  </footer>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

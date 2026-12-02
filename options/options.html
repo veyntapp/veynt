@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Veynt — Settings</title>
+  <link rel="stylesheet" href="../ui/theme.css" />
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img src="../icons/icon48.png" alt="" />
+      <div>
+        <h1>Veynt settings</h1>
+        <p class="muted">Everything here stays in this browser.</p>
+      </div>
+    </header>
+
+    <form id="form">
+      <section>
+        <h2>Health factor alerts</h2>
+        <p class="muted">Aave, Spark and Morpho liquidate a position when its health factor drops below 1.00.</p>
+        <div class="grid">
+          <label>Warning below
+            <input type="number" id="warnHF" step="0.01" min="1.01" max="5" required />
+          </label>
+          <label>Danger below
+            <input type="number" id="dangerHF" step="0.01" min="1.01" max="5" required />
+          </label>
+          <label>Check every
+            <select id="intervalMin">
+              <option value="1">1 minute</option>
+              <option value="5">5 minutes</option>
+              <option value="10">10 minutes</option>
+              <option value="15">15 minutes</option>
+              <option value="30">30 minutes</option>
+            </select>
+          </label>
+        </div>
+        <label class="check"><input type="checkbox" id="notifyEnabled" /> Show desktop notifications</label>
+      </section>
+
+      <section>
+        <h2>Stablecoin depeg alerts</h2>
+        <label class="check"><input type="checkbox" id="depegEnabled" /> Watch USDT, USDC, DAI, USDe and USDS</label>
+        <div class="grid">
+          <label>Alert when off $1 by (%)
+            <input type="number" id="depegPct" step="0.1" min="0.1" max="10" required />
+          </label>
+        </div>
+      </section>
+
+      <section>
+        <h2>Borrow rate alerts</h2>
+        <p class="muted">Get told when the interest rate on something you borrow gets expensive.</p>
+        <label class="check"><input type="checkbox" id="rateAlertsEnabled" /> Watch borrow rates on my debts</label>
+        <div class="grid">
+          <label>Alert when a rate is above (% APY)
+            <input type="number" id="rateMaxPct" step="0.5" min="1" max="200" required />
+          </label>
+          <label>Or rises by (points) within 24 hours
+            <input type="number" id="rateJumpPts" step="0.5" min="0.5" max="100" required />
+          </label>
+        </div>
+      </section>
+
+      <section>
+        <h2>Protocols</h2>
+        <p class="muted">Aave V3 is always on for the chains you turn on below.</p>
+        <label class="check"><input type="checkbox" id="sparkEnabled" /> <strong>Spark</strong> (SparkLend on Ethereum)</label>
+        <p class="muted sub-help">Read the same way as Aave, through the same RPCs. Nothing extra is shared.</p>
+        <label class="check"><input type="checkbox" id="morphoEnabled" /> <strong>Morpho</strong> (Ethereum, Base, Arbitrum, Optimism, Polygon)</label>
+        <p class="muted sub-help" id="morpho-help">Morpho has thousands of separate markets, so Veynt asks Morpho's API (api.morpho.org) which ones your wallets use, at most every 3 hours. That shares your watched addresses and your IP address with Morpho. Positions are then read on-chain through your RPCs. Off by default.</p>
+        <p class="muted sub-help warn-text" id="morpho-own" hidden>Morpho is off while Own RPC only is on, because finding your markets needs Morpho's API.</p>
+      </section>
+
+      <section>
+        <h2>Chains and RPCs</h2>
+        <p class="muted">An RPC is the server Veynt asks for your lending positions. By default Veynt uses free public RPCs. Any RPC operator can see which address is being checked, plus your IP address.</p>
+        <label class="check"><input type="checkbox" id="ownRpcOnly" /> <strong>Own RPC only</strong></label>
+        <p class="muted own-help">Veynt will only contact the RPCs you enter below, never a public provider. If one goes down, Veynt stops checking that chain and warns you, instead of switching. Every chain you leave on needs an RPC.</p>
+        <div id="chains"></div>
+        <details class="cors-help">
+          <summary>Running your own node?</summary>
+          <p>Use an <code>https://</code> link, or <code>http://localhost:&lt;port&gt;</code> for a node on this computer. Your node must accept browser requests from Veynt. Allow this origin in its CORS settings (for example geth or reth <code>--http.corsdomain</code>):</p>
+          <p><code id="ext-origin"></code></p>
+          <p>Veynt only shows the RPC's host name, never the full link, because RPC links can contain private API keys.</p>
+        </details>
+      </section>
+
+      <div class="actions">
+        <button type="submit" class="primary">Save settings</button>
+        <button type="button" id="test">Send test alert</button>
+        <button type="button" id="reset">Reset to defaults</button>
+        <span id="msg" class="msg"></span>
+      </div>
+    </form>
+
+    <p class="muted foot">Veynt only reads public blockchain data. It never asks for private keys, seed phrases, signatures or a wallet connection. Not financial advice. Questions or feedback: <a href="mailto:veyntapp@gmail.com">veyntapp@gmail.com</a> · <a href="https://veynt.app" target="_blank" rel="noopener">veynt.app</a></p>
+  </div>
+  <script type="module" src="options.js"></script>
+</body>
+</html>
