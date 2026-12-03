@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aave Liquidation Price & Health Factor Calculator — Veynt</title>
+  <meta name="description" content="Free Aave V3 and Spark liquidation calculator. Paste a wallet address to see your health factor, liquidation price per asset and what happens if crypto drops. Read-only, no wallet connection.">
+  <link rel="canonical" href="https://veynt.app/calculator/">
+  <meta property="og:title" content="Aave Liquidation Price & Health Factor Calculator">
+  <meta property="og:description" content="Check any Aave V3 position: health factor, liquidation prices and what-if scenarios. Free and read-only.">
+  <meta property="og:url" content="https://veynt.app/calculator/">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#0b0f14">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon32.png">
+  <link rel="apple-touch-icon" href="/assets/icon128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {"@type": "Question", "name": "What is a health factor on Aave?", "acceptedAnswer": {"@type": "Answer", "text": "The health factor compares your collateral, weighted by each asset's liquidation threshold, to your debt. Above 1.00 your position is safe from liquidation; below 1.00 it can be liquidated."}},
+      {"@type": "Question", "name": "How is the liquidation price calculated?", "acceptedAnswer": {"@type": "Answer", "text": "It is the price at which one asset, with all other prices unchanged, pushes your health factor to exactly 1.00. For a single collateral asset backing stablecoin debt it equals debt divided by (collateral amount × liquidation threshold)."}},
+      {"@type": "Question", "name": "Does this calculator need my wallet?", "acceptedAnswer": {"@type": "Answer", "text": "No. It only needs a public address and reads public blockchain data. Nothing to connect or sign, and it cannot move funds."}},
+      {"@type": "Question", "name": "Which Aave markets are supported?", "acceptedAnswer": {"@type": "Answer", "text": "Aave V3 core markets on Ethereum, Arbitrum, Base, Optimism and Polygon, plus Spark (SparkLend) on Ethereum, which works the same way."}}
+    ]
+  }
+  </script>
+  <style>
+    :root { --bg:#0b0f14; --panel:#121821; --panel-2:#18202b; --line:#222c39; --text:#e7edf5; --body:#c4cfdb; --muted:#95a3b4; --accent:#3ddc97; --warn:#f5a524; --danger:#ff5c63; }
+    * { box-sizing: border-box; }
+    html { color-scheme: dark; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    a:hover { color: #7be8b8; }
+    h1, h2, h3 { font-family: "Space Grotesk", Inter, sans-serif; letter-spacing: -0.02em; margin: 0; }
+    p { margin: 0; }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 0 24px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    header { border-bottom: 1px solid var(--line); }
+    header .wrap { max-width: 1120px; display: flex; align-items: center; justify-content: space-between; height: 68px; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
+    .brand:hover { color: var(--text); }
+    .brand span { font-family: "Space Grotesk", Inter, sans-serif; font-weight: 700; letter-spacing: 0.14em; font-size: 18px; }
+    nav ul { display: flex; gap: 22px; list-style: none; margin: 0; padding: 0; }
+    nav a { color: var(--muted); text-decoration: none; font-size: 14.5px; }
+    nav a:hover, nav a[aria-current] { color: var(--text); }
+
+    main { padding: 48px 0 72px; }
+    .eyebrow { color: var(--accent); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 10px; }
+    h1 { font-size: 44px; line-height: 1.08; margin-bottom: 12px; }
+    .lede { color: var(--body); font-size: 18px; max-width: 40em; margin-bottom: 28px; }
+
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+    .check-form { display: flex; gap: 10px; flex-wrap: wrap; }
+    .check-form label { width: 100%; font-size: 14px; color: var(--muted); }
+    input { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 12px 14px; font: inherit; outline: none; }
+    input:focus { border-color: var(--accent); }
+    .check-form input { flex: 1 1 360px; min-width: 0; font-family: ui-monospace, Menlo, monospace; font-size: 15px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 10px; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #06281a; }
+    .btn-primary:hover { background: #5be5a9; color: #06281a; }
+    .btn:disabled { opacity: 0.6; cursor: wait; }
+    .privacy-note { color: var(--muted); font-size: 13.5px; margin-top: 12px; }
+    .status { margin-top: 14px; font-size: 15px; color: var(--body); min-height: 24px; }
+    .status.err { color: var(--danger); }
+
+    #results { display: grid; gap: 16px; margin-top: 20px; }
+    .pos { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; }
+    .pos-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .pos-top h2 { font-size: 22px; }
+    .pos-sub { color: var(--muted); font-size: 14.5px; }
+    .hf { text-align: center; border-radius: 12px; padding: 8px 16px; min-width: 110px; font-family: "Space Grotesk", Inter, sans-serif; font-weight: 700; font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .hf small { display: block; font-family: Inter, sans-serif; font-size: 11px; letter-spacing: 0.06em; font-weight: 600; }
+    .hf.ok { background: rgba(61,220,151,.12); color: var(--accent); }
+    .hf.warning { background: rgba(245,165,36,.14); color: var(--warn); }
+    .hf.danger { background: rgba(255,92,99,.16); color: var(--danger); }
+    .hf.none { background: var(--panel-2); color: var(--muted); font-size: 18px; }
+    .sec-title { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; margin: 20px 0 10px; display: flex; gap: 8px; align-items: center; }
+    .assets { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+    .asset { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 14.5px; }
+    .asset-head { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 4px; }
+    .asset-head span:last-child { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+    .a-line { color: var(--body); font-variant-numeric: tabular-nums; }
+    .a-liq { color: var(--muted); margin-top: 4px; }
+    .a-liq strong { color: var(--text); }
+    .rate-hot { color: var(--warn); font-weight: 600; }
+    .whatif input[type=range] { width: 100%; accent-color: var(--accent); padding: 0; border: none; background: transparent; }
+    .wi-val { color: var(--text); text-transform: none; letter-spacing: 0; font-size: 14px; }
+    .wi-result { font-size: 17px; margin-top: 6px; }
+    .lvl-ok { color: var(--accent); } .lvl-warning { color: var(--warn); } .lvl-danger { color: var(--danger); }
+    .hint { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .target-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--text); font-weight: 400; }
+    .target-row input { width: 90px; padding: 6px 10px; }
+    .target-out .a-line { font-size: 15.5px; }
+    .empty { color: var(--body); }
+    .errs { color: var(--warn); font-size: 14px; }
+
+    .cta { margin-top: 20px; border: 1px solid rgba(61,220,151,.35); background: rgba(61,220,151,.06); border-radius: 16px; padding: 20px 22px; display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .cta h2 { font-size: 21px; margin-bottom: 4px; }
+    .cta p { color: var(--body); font-size: 15px; }
+    .cta-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+    .share { margin-top: 10px; font-size: 14px; }
+    .share button { background: transparent; border: none; color: var(--accent); font: inherit; cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+
+    section.block { margin-top: 56px; }
+    section.block > h2 { font-size: 28px; margin-bottom: 8px; }
+    section.block > p { color: var(--body); margin-bottom: 18px; }
+    .planner { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+    .planner label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+    .planner input, .planner select { width: 100%; }
+    select { background: var(--panel-2); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 12px 14px; font: inherit; }
+    .plan-out { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 18px; }
+    .stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+    .stat .k { color: var(--muted); font-size: 13px; }
+    .stat .v { font-family: "Space Grotesk", Inter, sans-serif; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    .explain h3 { font-size: 19px; margin: 24px 0 6px; }
+    .explain p { color: var(--body); margin-bottom: 10px; }
+    .formula { font-family: ui-monospace, Menlo, monospace; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; color: var(--text); font-size: 14px; overflow-x: auto; white-space: nowrap; }
+
+    footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+    footer .wrap { max-width: 1120px; padding-top: 28px; padding-bottom: 44px; display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
+    footer a { color: var(--muted); } footer a:hover { color: var(--text); }
+    footer .links { display: flex; gap: 20px; flex-wrap: wrap; }
+
+    @media (max-width: 560px) {
+      h1 { font-size: 34px; }
+      nav li.hide-sm { display: none; }
+      nav ul { gap: 14px; }
+      .check-form .btn, .cta .btn, .cta-btns { width: 100%; }
+      .hf { font-size: 24px; min-width: 90px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Veynt home">
+        <svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" rx="22" fill="#121821"/>
+          <path d="M37 19.1 A17 17 0 0 0 37 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <path d="M63 19.1 A17 17 0 0 1 63 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <circle cx="50" cy="30" r="7" fill="#3ddc97"/>
+          <path d="M22 50 L50 86 L78 50" fill="none" stroke="#3ddc97" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>VEYNT</span>
+      </a>
+      <nav aria-label="Main">
+        <ul>
+          <li class="hide-sm"><a href="/">Home</a></li>
+          <li><a href="/app/">Dashboard</a></li>
+          <li><a href="/calculator/" aria-current="page">Calculator</a></li>
+          <li><a href="/pro/">Pro</a></li>
+          <li class="hide-sm"><a href="/support/">Support</a></li>
+          <li class="hide-sm"><a href="/privacy/">Privacy</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <p class="eyebrow">Free tool</p>
+      <h1>Aave liquidation calculator</h1>
+      <p class="lede">Paste a wallet address to see its Aave V3 health factor, the liquidation price of each asset, and what happens if crypto prices move. Covers Ethereum, Arbitrum, Base, Optimism and Polygon, plus Spark on Ethereum.</p>
+
+      <div class="card">
+        <form class="check-form" id="check-form" autocomplete="off">
+          <label for="addr">Wallet address</label>
+          <input id="addr" name="addr" placeholder="0x…" spellcheck="false" inputmode="text" aria-describedby="privacy-note">
+          <button class="btn btn-primary" id="check-btn" type="submit">Check position</button>
+        </form>
+        <p class="privacy-note" id="privacy-note">Read-only and private: this runs in your browser. Your address goes only to public blockchain nodes to read Aave's data, never to Veynt. No wallet connection, nothing to sign.</p>
+        <p class="status" id="status" role="status" aria-live="polite"></p>
+      </div>
+
+      <div id="results"></div>
+
+      <div class="cta" id="cta">
+        <div>
+          <h2>Get alerted before it gets there</h2>
+          <p>Veynt watches your positions every 5 minutes and sends a desktop alert when your health factor drops. Free, read-only Chrome extension.</p>
+        </div>
+        <div class="cta-btns">
+          <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">Add to Chrome — free</a>
+          <a class="btn" href="/app/">Open the web dashboard</a>
+        </div>
+      </div>
+
+      <section class="block" aria-labelledby="plan-title">
+        <h2 id="plan-title">Plan a position</h2>
+        <p>No position yet? Enter what you'd supply and borrow to see your health factor and liquidation price before you open it.</p>
+        <div class="card">
+          <div class="planner">
+            <label>Collateral asset
+              <select id="p-asset">
+                <option value="ETH">ETH / WETH</option>
+                <option value="BTC">BTC (WBTC, cbBTC)</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </label>
+            <label>Amount supplied
+              <input id="p-amount" type="number" min="0" step="any" value="10">
+            </label>
+            <label>Price (USD)
+              <input id="p-price" type="number" min="0" step="any" value="3000">
+            </label>
+            <label>Liquidation threshold (%)
+              <input id="p-lt" type="number" min="1" max="99" step="0.5" value="83">
+            </label>
+            <label>Stablecoins borrowed (USD)
+              <input id="p-debt" type="number" min="0" step="any" value="15000">
+            </label>
+          </div>
+          <p class="hint" id="p-price-note">Thresholds differ by asset and market, so check the exact value on app.aave.com.</p>
+          <div class="plan-out" id="plan-out" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="block explain" aria-labelledby="how-title">
+        <h2 id="how-title">How Aave liquidation works</h2>
+        <h3>Health factor</h3>
+        <p>Your health factor compares your collateral to your debt. Each collateral asset counts only up to its liquidation threshold, for example 83% for ETH on many markets.</p>
+        <p class="formula">Health factor = Σ(collateral value × liquidation threshold) ÷ total debt</p>
+        <p>Above 1.00 you're safe from liquidation. At or below 1.00, liquidators can repay part of your debt and take some of your collateral, plus a bonus, typically 5–10%.</p>
+        <h3>Liquidation price</h3>
+        <p>The liquidation price is where one asset's price, with everything else unchanged, would bring your health factor to exactly 1.00. With one collateral asset and stablecoin debt:</p>
+        <p class="formula">Liquidation price = debt ÷ (collateral amount × liquidation threshold)</p>
+        <p>If you borrow a volatile asset like ETH, the risk runs the other way: your position gets riskier if that asset's price rises, so Veynt shows a price it must not rise above.</p>
+        <h3>E-Mode</h3>
+        <p>In Aave's E-Mode, related assets like ETH and staked ETH get a higher liquidation threshold. This calculator reads Aave's own figures for your position, so E-Mode is accounted for.</p>
+        <h3>Questions</h3>
+        <p><strong>Does it need my wallet?</strong> No. It only needs a public address and reads public blockchain data. It cannot move funds.</p>
+        <p><strong>Is my address stored?</strong> No. Veynt has no server for this page. Your address goes from your browser to public blockchain nodes (PublicNode by default) and stays in your browser.</p>
+        <p><strong>Which markets are covered?</strong> Aave V3 core markets on Ethereum, Arbitrum, Base, Optimism and Polygon, plus Spark (SparkLend) on Ethereum. The Veynt extension also covers Morpho.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Veynt · Not financial advice.</span>
+      <div class="links">
+        <a href="/">Home</a>
+        <a href="/app/">Dashboard</a>
+        <a href="/calculator/">Calculator</a>
+        <a href="/support/">Support</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="/js/calculator.js"></script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — Veynt</title>
+  <meta name="description" content="Veynt is a read-only Chrome extension that collects no personal data. Here is exactly what it stores and sends.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230e141c'/%3E%3Ccircle cx='50' cy='30' r='11' fill='%233ddc97'/%3E%3Cpath d='M20 50 L50 86 L80 50' fill='none' stroke='%233ddc97' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
+  <style>
+    :root {
+      --bg: #0b0f14; --panel: #121821; --line: #222c39;
+      --text: #e7edf5; --muted: #95a3b4; --accent: #3ddc97;
+    }
+    * { box-sizing: border-box; }
+    html { color-scheme: dark; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 16px/1.65 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    a:hover { color: #7be8b8; }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 0 24px; }
+
+    header { border-bottom: 1px solid var(--line); }
+    header .wrap { display: flex; align-items: center; justify-content: space-between; height: 72px; }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
+    .brand span { font-family: "Space Grotesk", Inter, sans-serif; font-weight: 700; letter-spacing: 0.14em; font-size: 18px; }
+    .brand:hover { color: var(--text); }
+    header nav a { color: var(--muted); text-decoration: none; font-size: 14px; }
+    header nav a:hover { color: var(--text); }
+
+    main { padding: 56px 0 72px; }
+    h1 { font-family: "Space Grotesk", Inter, sans-serif; font-size: 40px; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 8px; }
+    .updated { color: var(--muted); font-size: 14px; margin: 0 0 32px; }
+    h2 { font-family: "Space Grotesk", Inter, sans-serif; font-size: 22px; letter-spacing: -0.01em; margin: 44px 0 10px; }
+    p, li { color: #cfd8e3; }
+    ul { padding-left: 22px; }
+    li { margin: 6px 0; }
+    strong { color: var(--text); }
+
+    .summary {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+      padding: 22px 24px; margin: 0 0 8px;
+    }
+    .summary p { margin: 0; color: var(--text); font-size: 17px; }
+
+    .table-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; margin: 14px 0; }
+    table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14.5px; }
+    th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 500; font-size: 13px; background: var(--panel); }
+    tr:last-child td { border-bottom: none; }
+    td { color: #cfd8e3; }
+    code { font-family: ui-monospace, Menlo, monospace; font-size: 0.9em; color: var(--text); }
+
+    footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+    footer .wrap { padding-top: 24px; padding-bottom: 40px; display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; }
+
+    @media (max-width: 560px) {
+      h1 { font-size: 32px; }
+      main { padding-top: 40px; }
+      .pnav { gap: 16px !important; }
+      .pnav a:nth-child(n+4) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Veynt home">
+        <svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" rx="22" fill="#121821"/>
+          <circle cx="50" cy="28" r="10" fill="#3ddc97"/>
+          <path d="M20 48 L50 86 L80 48" fill="none" stroke="#3ddc97" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>VEYNT</span>
+      </a>
+      <nav class="pnav" style="display:flex;gap:20px"><a href="/app/">Dashboard</a><a href="/calculator/">Calculator</a><a href="/pro/">Pro</a><a href="/support/">Support</a><a href="mailto:veyntapp@gmail.com">Contact</a></nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <h1>Privacy Policy</h1>
+      <p class="updated">Last updated: December 3, 2026</p>
+
+      <div class="summary">
+        <p><strong>In short:</strong> Veynt collects nothing about you. Your wallet addresses and settings stay in your browser. Veynt only reads public blockchain data, and it can never move your funds.</p>
+      </div>
+
+      <h2>What Veynt is</h2>
+      <p>Veynt is a read-only Chrome extension that alerts you when your Aave, Spark or Morpho lending positions get close to liquidation, and when major stablecoins move away from $1. You add a public wallet address; Veynt checks it on a schedule and shows desktop alerts.</p>
+
+      <h2>What Veynt stores, and where</h2>
+      <p>Veynt saves the following in your browser's local extension storage, on your own computer:</p>
+      <ul>
+        <li>The wallet addresses and optional labels you add</li>
+        <li>Your settings (alert levels, check frequency, chains, any custom RPC links)</li>
+        <li>The latest check results and a short alert history, so the same alert isn't repeated</li>
+      </ul>
+      <p>The extension sends this data to no Veynt server and has no account system. Removing a wallet in Veynt deletes it; uninstalling the extension deletes everything. (The optional <a href="#pro">Veynt Pro</a> service is different: it stores what you give it on our server, as described below.)</p>
+
+      <h2>What Veynt sends, and to whom</h2>
+      <p>To do its job, Veynt makes read-only requests to these services:</p>
+      <div class="table-box">
+        <table>
+          <thead>
+            <tr><th scope="col">Service</th><th scope="col">What is sent</th><th scope="col">Why</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Public blockchain RPC providers: PublicNode by default, with dRPC, MEV Blocker, 1RPC or the network's own public RPC as backups (or an RPC you set yourself)</td>
+              <td>The wallet addresses you added, inside standard read-only <code>eth_call</code> requests</td>
+              <td>To read each wallet's Aave V3, Spark and (if turned on) Morpho collateral, debt and health factor</td>
+            </tr>
+            <tr>
+              <td>DefiLlama (coins.llama.fi)</td>
+              <td>Requests for stablecoin and token prices, by token contract address. No wallet addresses or personal data</td>
+              <td>To detect stablecoin depegs, and to show Morpho positions in dollars</td>
+            </tr>
+            <tr>
+              <td>Morpho (api.morpho.org). <strong>Only if you turn Morpho on</strong>; off by default, and always off with Own RPC only</td>
+              <td>The wallet addresses you added, at most every 3 hours and when you press refresh</td>
+              <td>To find which Morpho markets each wallet uses. The positions themselves are then read on-chain through your RPCs</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Like any website you visit, these providers can see your IP address and may keep request logs under their own privacy policies. Wallet addresses are public on the blockchain, but a provider could link an address to your IP address. If that matters to you, add your own RPC in Veynt's settings and turn on <strong>Own RPC only</strong>. Veynt then contacts only the RPCs you set. If one goes down, Veynt stops checking that chain and warns you instead of switching to a public provider. A hosted RPC (such as Alchemy or Infura) is still a third party; only a node you run yourself keeps these requests fully private.</p>
+
+      <h2>What Veynt never does</h2>
+      <ul>
+        <li>Never asks for, reads or stores private keys, seed phrases or passwords</li>
+        <li>Never connects to your wallet or asks you to sign anything, so it cannot move funds</li>
+        <li>No analytics, tracking, cookies or ads, and no accounts in the extension</li>
+        <li>Never sells, rents or shares personal information, including for advertising</li>
+        <li>Never reads the websites you visit</li>
+      </ul>
+
+      <h2>Chrome permissions, explained</h2>
+      <ul>
+        <li><strong>Storage</strong>: to keep your wallets and settings in your browser</li>
+        <li><strong>Alarms</strong>: to run checks every few minutes</li>
+        <li><strong>Notifications</strong>: to show alerts on your desktop</li>
+      </ul>
+      <p>Veynt does not request access to your browsing history or to the content of web pages.</p>
+
+      <h2>Your choices</h2>
+      <p>You can remove any wallet at any time, turn off notifications or stablecoin checks in settings, or uninstall Veynt to erase all of its data. Because we hold no data about you, there is nothing for us to export or delete on our side. If you have a question about your data, email us and we'll answer.</p>
+
+      <h2>Children</h2>
+      <p>Veynt is not directed to children under 13, and we do not knowingly collect information from anyone.</p>
+
+      <h2>Changes to this policy</h2>
+      <p>If Veynt changes how it handles data (for example, if Pro becomes a paid service), we will update this page before the change ships and change the date at the top.</p>
+
+      <h2 id="pro">Veynt Pro (beta)</h2>
+      <p>Veynt Pro is an optional, separate service that watches positions from our server so alerts work while your browser is closed. It only runs if you sign up at <a href="/pro/">veynt.app/pro</a> and confirm your email.</p>
+      <ul>
+        <li><strong>What we store:</strong> your email address, the public wallet addresses and labels you add, your alert settings, a short history of alerts sent (so you don't get repeats), and recent public price data. Never private keys, seed phrases or signatures.</li>
+        <li><strong>Where:</strong> on Cloudflare (Workers and D1 database), which runs the service.</li>
+        <li><strong>Who else receives data:</strong> public blockchain RPC providers receive the addresses you add inside read-only requests, as with the extension. Resend, our email provider, receives your email address and the alert text to deliver messages. If you turn on Morpho, Morpho's public API receives your addresses to find your Morpho markets. DefiLlama receives token addresses only, never your wallet addresses or email.</li>
+        <li><strong>What we never do:</strong> sell or share your data for advertising, track you across sites, or send marketing email without your permission. Pro emails are alerts and service messages (confirmation, waitlist, important changes to Pro).</li>
+        <li><strong>Your control:</strong> every email has links to change your alerts, pause all emails, or delete your data. Deleting removes your email, wallets, settings and alert history from our database right away. Copies in Cloudflare's and Resend's own logs expire under their retention policies.</li>
+      </ul>
+
+      <h2>The calculator on veynt.app</h2>
+      <p>The <a href="/calculator/">liquidation calculator</a> runs entirely in your browser. When you check an address, your browser sends it in read-only requests to the same public blockchain nodes the extension uses (PublicNode by default, with dRPC, MEV Blocker, 1RPC or the network's own public RPC as backups) to read Aave and Spark data. The position planner fetches ETH and BTC prices from DefiLlama, with no address included.</p>
+      <p>The address you check goes into the page link after a <code>#</code>, so you can share the result. Browsers never send that part of a link to our server, and we don't store addresses. Our host, Cloudflare, processes standard connection data, such as your IP address, to serve the website, like any website host.</p>
+
+      <h2 id="dashboard">The dashboard on veynt.app</h2>
+      <p>The <a href="/app/">web dashboard</a> runs the same checks as the extension, inside your browser tab. There is no account and no Veynt server involved.</p>
+      <ul>
+        <li><strong>Stored:</strong> your watched wallet addresses, labels, settings, recent results and alert history, in your browser's local storage for veynt.app. Nothing is stored by Veynt. "Clear all data" in the dashboard's settings removes it, as does clearing site data in your browser.</li>
+        <li><strong>Sent:</strong> the same read-only requests the extension makes. Addresses go to the blockchain nodes (RPCs) you use, public ones by default; token contract addresses, never wallet addresses, go to DefiLlama for prices; and only if you turn Morpho on, your addresses go to Morpho's API to find your markets.</li>
+        <li><strong>Notifications:</strong> if you turn on browser alerts, your browser asks permission and shows them on this device only. They only work while the page is open.</li>
+        <li><strong>Links:</strong> links that add wallets (veynt.app/app/#w=…) keep the addresses after the #, which browsers don't send to servers.</li>
+      </ul>
+
+      <h2>Contact</h2>
+      <p>Questions about privacy: <a href="mailto:veyntapp@gmail.com">veyntapp@gmail.com</a></p>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Veynt</span>
+      <span>Veynt shows public data and alerts. It is not financial advice.</span>
+    </div>
+  </footer>
+</body>
+</html>

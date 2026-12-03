@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Veynt Dashboard — Aave, Spark & Morpho positions in one place</title>
+  <meta name="description" content="Watch your Aave V3, Spark and Morpho positions across Ethereum, Arbitrum, Base, Optimism and Polygon: health factors, liquidation prices, borrow rates and stablecoin pegs. Free, read-only, runs in your browser.">
+  <link rel="canonical" href="https://veynt.app/app/">
+  <meta property="og:title" content="Veynt Dashboard — your DeFi loans in one place">
+  <meta property="og:description" content="Health factors, liquidation prices and borrow rates for Aave, Spark and Morpho. Free and read-only.">
+  <meta property="og:url" content="https://veynt.app/app/">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#0b0f14">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon32.png">
+  <link rel="apple-touch-icon" href="/assets/icon128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="/app/app.css">
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Veynt home">
+        <svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" rx="22" fill="#121821"/>
+          <path d="M37 19.1 A17 17 0 0 0 37 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <path d="M63 19.1 A17 17 0 0 1 63 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <circle cx="50" cy="30" r="7" fill="#3ddc97"/>
+          <path d="M22 50 L50 86 L78 50" fill="none" stroke="#3ddc97" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>VEYNT</span>
+      </a>
+      <nav aria-label="Main">
+        <ul>
+          <li class="hide-sm"><a href="/">Home</a></li>
+          <li><a href="/app/" aria-current="page">Dashboard</a></li>
+          <li><a href="/calculator/">Calculator</a></li>
+          <li><a href="/pro/">Pro</a></li>
+          <li class="hide-sm"><a href="/support/">Support</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <div class="topbar">
+        <div>
+          <h1>Dashboard</h1>
+          <p class="updated" id="updated" role="status" aria-live="polite">Not checked yet</p>
+        </div>
+        <div class="top-actions">
+          <button class="btn" id="refresh" type="button">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+            <span>Check now</span>
+          </button>
+          <button class="btn" id="open-settings" type="button">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            <span>Settings</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="banner"></div>
+
+      <section class="summary" id="summary" aria-label="Summary"></section>
+
+      <div class="layout">
+        <div class="col-main">
+          <div id="wallets"></div>
+        </div>
+
+        <aside class="col-side">
+          <section class="side-card">
+            <h2 class="side-title">Watch a wallet</h2>
+            <form id="add-form" autocomplete="off">
+              <label class="sr-only" for="addr">Wallet address</label>
+              <input id="addr" placeholder="0x… wallet address" spellcheck="false">
+              <label class="sr-only" for="label">Label</label>
+              <input id="label" placeholder="Label (optional)" maxlength="24">
+              <button type="submit" class="btn btn-primary">Add wallet</button>
+              <p class="form-msg" id="form-msg" role="status" aria-live="polite"></p>
+            </form>
+            <p class="side-note">Read-only. Nothing to connect or sign.</p>
+          </section>
+
+          <section class="side-card" id="stables-section">
+            <h2 class="side-title">Stablecoins</h2>
+            <div class="chips" id="stables"></div>
+          </section>
+
+          <section class="side-card" id="alerts-card">
+            <h2 class="side-title">Alerts on this device</h2>
+            <div id="alerts-state"></div>
+            <ol class="events" id="events"></ol>
+          </section>
+
+          <section class="side-card pro-card">
+            <h2>Alerts when this tab is closed</h2>
+            <p>This page checks your positions only while it's open. Veynt Pro emails you 24/7, with time-to-liquidation and risk-change warnings. Free during the beta.</p>
+            <a class="btn btn-primary" id="pro-link" href="/pro/">Get email alerts</a>
+          </section>
+
+          <section class="side-card" id="rpc-card">
+            <h2 class="side-title">Data sources</h2>
+            <div id="rpc-status"></div>
+          </section>
+        </aside>
+      </div>
+
+      <p class="privacy-foot">Runs in your browser. Your wallet list and settings are saved in this browser only; addresses go to public blockchain nodes to read positions, never to Veynt. Not financial advice.</p>
+    </div>
+  </main>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form" method="dialog" novalidate>
+      <div class="dlg-head">
+        <h2 id="settings-title">Settings</h2>
+        <button type="button" class="icon-btn" id="close-settings" aria-label="Close settings">×</button>
+      </div>
+      <div class="dlg-body">
+        <section>
+          <h3>Health factor alerts</h3>
+          <p class="muted">Aave, Spark and Morpho liquidate a position when its health factor drops below 1.00.</p>
+          <div class="grid">
+            <label>Warning below <input type="number" id="warnHF" step="0.01" min="1.01" max="5"></label>
+            <label>Danger below <input type="number" id="dangerHF" step="0.01" min="1.01" max="5"></label>
+            <label>Check every
+              <select id="intervalMin">
+                <option value="1">1 minute</option>
+                <option value="5">5 minutes</option>
+                <option value="10">10 minutes</option>
+                <option value="15">15 minutes</option>
+                <option value="30">30 minutes</option>
+              </select>
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" id="notifyEnabled"> Browser notifications while this page is open</label>
+          <p class="muted" id="notify-help"></p>
+        </section>
+        <section>
+          <h3>Stablecoin depeg alerts</h3>
+          <label class="check"><input type="checkbox" id="depegEnabled"> Watch USDT, USDC, DAI, USDe and USDS</label>
+          <div class="grid"><label>Alert when off $1 by (%) <input type="number" id="depegPct" step="0.1" min="0.1" max="10"></label></div>
+        </section>
+        <section>
+          <h3>Borrow rate alerts</h3>
+          <label class="check"><input type="checkbox" id="rateAlertsEnabled"> Watch borrow rates on my debts</label>
+          <div class="grid">
+            <label>Alert above (% APY) <input type="number" id="rateMaxPct" step="0.5" min="1" max="200"></label>
+            <label>Or a rise of (points in 24 h) <input type="number" id="rateJumpPts" step="0.5" min="0.5" max="100"></label>
+          </div>
+        </section>
+        <section>
+          <h3>Protocols</h3>
+          <p class="muted">Aave V3 is always on for the chains you turn on below.</p>
+          <label class="check"><input type="checkbox" id="sparkEnabled"> <strong>Spark</strong> (SparkLend on Ethereum)</label>
+          <label class="check"><input type="checkbox" id="morphoEnabled"> <strong>Morpho</strong> (all five chains)</label>
+          <p class="muted" id="morpho-help">Morpho has thousands of separate markets, so Veynt asks Morpho's API which ones your wallets use, at most every 3 hours. That shares your watched addresses and IP address with Morpho. Off by default.</p>
+          <p class="muted warn-text" id="morpho-own" hidden>Morpho is off while Own RPC only is on, because finding your markets needs Morpho's API.</p>
+        </section>
+        <section>
+          <h3>Chains and RPCs</h3>
+          <p class="muted">An RPC is the server that answers questions about the blockchain. By default Veynt uses free public RPCs, which see the address being checked and your IP address.</p>
+          <label class="check"><input type="checkbox" id="ownRpcOnly"> <strong>Own RPC only</strong>: never use a public provider</label>
+          <div id="chains"></div>
+          <p class="muted">Your node must accept browser requests from <code>https://veynt.app</code> (CORS). RPC links are stored in this browser only and shown by host name.</p>
+        </section>
+        <section>
+          <h3>Your data</h3>
+          <p class="muted">Move your wallet list and settings to another browser, or clear everything Veynt saved here.</p>
+          <div class="row-btns">
+            <button type="button" class="btn" id="export">Copy wallet list</button>
+            <button type="button" class="btn btn-danger" id="wipe">Clear all data</button>
+          </div>
+        </section>
+      </div>
+      <div class="dlg-foot">
+        <span class="msg" id="settings-msg" role="status" aria-live="polite"></span>
+        <button type="button" class="btn" id="reset">Defaults</button>
+        <button type="submit" class="btn btn-primary" id="save-settings">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="site">
+    <div class="wrap">
+      <span>© 2026 Veynt · Not financial advice.</span>
+      <div class="links">
+        <a href="/">Home</a>
+        <a href="/app/">Dashboard</a>
+        <a href="/calculator/">Calculator</a>
+        <a href="/support/">Support</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="/js/dashboard.js"></script>
+</body>
+</html>

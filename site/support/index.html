@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support — Veynt</title>
+  <meta name="description" content="Help with the Veynt Chrome extension: setting up alerts, fixing common problems, and how to contact us.">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon32.png">
+  <link rel="apple-touch-icon" href="/assets/icon128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
+  <style>
+    :root { --bg: #0b0f14; --panel: #121821; --line: #222c39; --text: #e7edf5; --body: #cfd8e3; --muted: #95a3b4; --accent: #3ddc97; --warn: #f5a524; }
+    * { box-sizing: border-box; }
+    html { color-scheme: dark; scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    a:hover { color: #7be8b8; }
+    a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 0 24px; }
+
+    header { border-bottom: 1px solid var(--line); }
+    header .wrap { max-width: 1120px; display: flex; align-items: center; justify-content: space-between; height: 68px; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
+    .brand:hover { color: var(--text); }
+    .brand span { font-family: "Space Grotesk", Inter, sans-serif; font-weight: 700; letter-spacing: 0.14em; font-size: 18px; }
+    nav ul { display: flex; gap: 24px; list-style: none; margin: 0; padding: 0; }
+    nav a { color: var(--muted); text-decoration: none; font-size: 14.5px; }
+    nav a:hover, nav a[aria-current] { color: var(--text); }
+
+    main { padding: 56px 0 72px; }
+    h1, h2 { font-family: "Space Grotesk", Inter, sans-serif; letter-spacing: -0.02em; margin: 0; }
+    h1 { font-size: 42px; line-height: 1.12; margin-bottom: 10px; }
+    .lede { color: var(--body); font-size: 18px; margin: 0 0 32px; }
+    h2 { font-size: 24px; margin: 48px 0 14px; }
+    p { margin: 0 0 12px; color: var(--body); }
+    ol, ul { padding-left: 22px; color: var(--body); }
+    li { margin: 6px 0; }
+    strong { color: var(--text); }
+
+    .contact { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; justify-content: space-between; }
+    .contact p { margin: 0; color: var(--text); }
+    .contact .muted { color: var(--muted); font-size: 14.5px; }
+    .btn { display: inline-flex; align-items: center; min-height: 46px; padding: 0 20px; border-radius: 10px; background: var(--accent); color: #06281a; font-weight: 600; text-decoration: none; }
+    .btn:hover { background: #5be5a9; color: #06281a; }
+
+    .faq { display: grid; gap: 12px; }
+    details { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+    summary { cursor: pointer; list-style: none; padding: 17px 22px; font-weight: 600; display: flex; justify-content: space-between; gap: 16px; align-items: center; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "+"; color: var(--muted); font-size: 22px; font-weight: 400; line-height: 1; }
+    details[open] summary::after { content: "−"; }
+    details .body { padding: 0 22px 18px; }
+    details .body > :last-child { margin-bottom: 0; }
+
+    .warn-box { border: 1px solid rgba(245, 165, 36, 0.45); background: rgba(245, 165, 36, 0.08); border-radius: 14px; padding: 20px 22px; }
+    .warn-box p { color: var(--text); }
+    .warn-box p:last-child { margin-bottom: 0; }
+
+    code { font-family: ui-monospace, Menlo, monospace; font-size: 0.9em; color: var(--text); }
+    kbd { font-family: ui-monospace, Menlo, monospace; font-size: 0.85em; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 5px; color: var(--text); }
+
+    footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+    footer .wrap { max-width: 1120px; padding-top: 28px; padding-bottom: 44px; display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
+    footer a { color: var(--muted); }
+    footer a:hover { color: var(--text); }
+    footer .links { display: flex; gap: 20px; flex-wrap: wrap; }
+
+    @media (max-width: 560px) {
+      h1 { font-size: 34px; }
+      main { padding-top: 40px; }
+      nav ul { gap: 16px; }
+      nav li.hide-sm { display: none; }
+      .contact .btn { width: 100%; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Veynt home">
+        <svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" rx="22" fill="#121821"/>
+          <path d="M37 19.1 A17 17 0 0 0 37 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <path d="M63 19.1 A17 17 0 0 1 63 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <circle cx="50" cy="30" r="7" fill="#3ddc97"/>
+          <path d="M22 50 L50 86 L78 50" fill="none" stroke="#3ddc97" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>VEYNT</span>
+      </a>
+      <nav aria-label="Main">
+        <ul>
+          <li class="hide-sm"><a href="/">Home</a></li>
+          <li><a href="/app/">Dashboard</a></li>
+          <li><a href="/calculator/">Calculator</a></li>
+          <li><a href="/pro/">Pro</a></li>
+          <li class="hide-sm"><a href="/support/" aria-current="page">Support</a></li>
+          <li class="hide-sm"><a href="/privacy/">Privacy</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <h1>Support</h1>
+      <p class="lede">Help with setting up Veynt and fixing common problems.</p>
+
+      <div class="contact">
+        <div>
+          <p><strong>Still stuck, or have an idea?</strong></p>
+          <p class="muted">Email us. We read every message. Tell us your browser and what you saw.</p>
+        </div>
+        <a class="btn" href="mailto:veyntapp@gmail.com?subject=Veynt%20support">veyntapp@gmail.com</a>
+      </div>
+
+      <h2 id="start">Getting started</h2>
+      <ol>
+        <li>Install Veynt from the <a href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">Chrome Web Store</a>. It's free.</li>
+        <li>Click the puzzle-piece icon in Chrome's toolbar and pin <strong>Veynt</strong> so it's always visible.</li>
+        <li>Click the Veynt icon, paste a public wallet address (it starts with <code>0x</code>), add a label if you like, and click <strong>Add</strong>.</li>
+        <li>Veynt shows your Aave V3 and Spark positions within a few seconds, then checks again every 5 minutes. Using Morpho? Turn it on under <strong>Settings → Protocols</strong>.</li>
+        <li>Open <strong>Settings</strong> (the gear icon) and click <strong>Send test alert</strong> to make sure notifications reach you.</li>
+      </ol>
+
+      <h2 id="problems">Fixing common problems</h2>
+      <div class="faq">
+        <details>
+          <summary>I'm not getting alerts</summary>
+          <div class="body">
+            <ul>
+              <li><strong>Chrome has to be open.</strong> Extensions only run while Chrome is running, and checks pause while your computer sleeps.</li>
+              <li><strong>Check Veynt's settings.</strong> Make sure "Show desktop notifications" is ticked, then click <strong>Send test alert</strong>.</li>
+              <li><strong>Mac:</strong> System Settings → Notifications → Google Chrome → turn on Allow notifications. Also check Focus or Do Not Disturb.</li>
+              <li><strong>Windows:</strong> Settings → System → Notifications → make sure Google Chrome is on, and that Do Not Disturb is off.</li>
+              <li><strong>Alerts repeat at most once an hour</strong> for the same position, so you're not spammed. If a position gets worse (warning to danger), you're alerted right away.</li>
+            </ul>
+          </div>
+        </details>
+        <details>
+          <summary>It says "Couldn't reach" a chain</summary>
+          <div class="body">
+            <p>Veynt reads data through free public blockchain servers (RPCs). They're sometimes busy. Veynt tries a backup server automatically and checks again on the next round, so the message usually clears by itself.</p>
+            <p>If it keeps happening, get a free RPC link from a provider like Alchemy or Infura and paste it for that chain under <strong>Settings → Chains and RPCs</strong>.</p>
+            <p>If <strong>Own RPC only</strong> is on, Veynt never falls back to a public server. A down RPC shows in red in the status bar at the top of the popup, and that chain isn't checked until your RPC is back.</p>
+          </div>
+        </details>
+        <details>
+          <summary>What does "Own RPC only" do?</summary>
+          <div class="body">
+            <p>Any RPC operator can see which wallet address is being checked, plus your IP address. With <strong>Own RPC only</strong> on, Veynt contacts only the RPCs you enter, never a public provider, and fails closed: if your RPC goes down, Veynt stops checking that chain and warns you instead of switching.</p>
+            <p>The bar at the top of the popup always shows which RPC each chain is using. It shows only the host name, never the full link, since links can contain private API keys.</p>
+            <p>Running your own node? Use <code>http://localhost:&lt;port&gt;</code> and allow Veynt's origin in your node's CORS settings. Veynt's settings page shows the exact origin under "Running your own node?". Stablecoin prices still come from DefiLlama, which never receives your address.</p>
+          </div>
+        </details>
+        <details>
+          <summary>It says "No Aave or Spark positions found"</summary>
+          <div class="body">
+            <ul>
+              <li>Make sure the address is the one that holds the position. Copy it from your wallet or from the protocol's app.</li>
+              <li>Veynt covers the Aave V3 <strong>core markets</strong> on Ethereum, Arbitrum, Base, Optimism and Polygon, Spark on Ethereum, and Morpho on those 5 chains (Morpho is off until you turn it on in Settings). Other Aave markets (such as Lido/Prime or EtherFi on Ethereum) and other chains aren't supported yet.</li>
+              <li>Check that the chain is turned on under <strong>Settings → Chains</strong>.</li>
+            </ul>
+          </div>
+        </details>
+        <details>
+          <summary>Why is Morpho off by default?</summary>
+          <div class="body">
+            <p>Morpho has thousands of separate markets, so Veynt can't simply ask the blockchain "what does this wallet have?" the way it can with Aave and Spark. Instead it asks Morpho's API which markets your wallets use. That shares your watched addresses (and your IP address) with Morpho, so it's your choice to turn on.</p>
+            <p>Veynt asks at most every 3 hours, and right away when you press refresh. Health factors, liquidation prices and borrow rates are then read on-chain through your RPCs, the same way the Morpho app does. Morpho is always off while <strong>Own RPC only</strong> is on.</p>
+          </div>
+        </details>
+        <details>
+          <summary>The numbers differ a little from the Aave, Spark or Morpho app</summary>
+          <div class="body">
+            <p>Veynt reads positions straight from the protocol's smart contracts, the same source their apps use. Small differences come from timing: prices move between Veynt's checks. Click the refresh icon in the popup to check right now.</p>
+          </div>
+        </details>
+        <details>
+          <summary>What does the number on the Veynt icon mean?</summary>
+          <div class="body">
+            <p>When a position is in your warning or danger zone, the icon shows your lowest health factor: amber for warning, red for danger. <code>$!</code> means a stablecoin is off its $1 peg. No badge means nothing needs your attention.</p>
+          </div>
+        </details>
+        <details>
+          <summary>How do I remove a wallet or reset Veynt?</summary>
+          <div class="body">
+            <p>Click the <strong>×</strong> next to a wallet in the popup to stop watching it. <strong>Settings → Reset to defaults</strong> restores the original alert levels. Uninstalling Veynt deletes all of its data from your browser.</p>
+          </div>
+        </details>
+      </div>
+
+      <h2 id="safety">Stay safe</h2>
+      <div class="warn-box">
+        <p><strong>Veynt will never ask for your seed phrase, private keys or a wallet signature.</strong> We won't message you first on Discord, Telegram or X offering help.</p>
+        <p>If anyone claiming to be Veynt asks for any of these, it's a scam. Please report it to <a href="mailto:veyntapp@gmail.com?subject=Impersonation%20report">veyntapp@gmail.com</a>.</p>
+      </div>
+
+      <h2 id="ideas">Request a protocol or feature</h2>
+      <p>Want Morpho, Spark, Compound or another chain? Telegram or email alerts? <a href="mailto:veyntapp@gmail.com?subject=Veynt%20feature%20request">Tell us what you use</a>. Requests shape what we build next.</p>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Veynt · Not financial advice.</span>
+      <div class="links">
+        <a href="/">Home</a>
+        <a href="/app/">Dashboard</a>
+        <a href="/calculator/">Calculator</a>
+        <a href="/support/">Support</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
+        <a href="mailto:veyntapp@gmail.com">veyntapp@gmail.com</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

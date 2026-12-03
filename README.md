@@ -2,7 +2,7 @@
 
 **Read-only liquidation alerts for Aave, Spark and Morpho borrowers.** A free browser extension that watches your lending positions and warns you before they get liquidated. No wallet connection, no keys, no signatures, no server.
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf) · [Website](https://veynt.app) · [Free liquidation calculator](https://veynt.app/calculator/) · [Privacy](https://veynt.app/privacy/)
+[Chrome Web Store](https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf) · [Website](https://veynt.app) · [Web dashboard](https://veynt.app/app/) · [Free liquidation calculator](https://veynt.app/calculator/) · [Privacy](https://veynt.app/privacy/)
 
 ![Veynt popup](https://veynt.app/assets/popup.png)
 
@@ -21,6 +21,10 @@
 | Aave V3 (core markets) | Ethereum, Arbitrum, Base, Optimism, Polygon | On-chain: `Pool.getUserAccountData` |
 | Spark (SparkLend) | Ethereum | On-chain: same interface as Aave V3 |
 | Morpho Blue (opt-in) | Ethereum, Base, Arbitrum, Optimism, Polygon | Morpho's API lists which markets a wallet uses; positions are then read on-chain |
+
+## Web dashboard
+
+[veynt.app/app](https://veynt.app/app/) shows the same positions without the extension, in any browser including on phones: health factors, liquidation prices, the what-if tools, borrow rates and stablecoin prices, with the same settings. It runs the extension's own check (`lib/check.js`) inside the page. There's no account and no Veynt server: wallets and settings stay in the browser's local storage, and addresses go only to the RPCs (and to Morpho's API if Morpho is on). It checks only while the page is open, with optional browser notifications. The site's source is in [`site/`](site/).
 
 ## Veynt Pro (free beta)
 
@@ -76,7 +80,8 @@ Unit tests cover decoding, alert logic, risk math (liquidation prices, what-if, 
 | Path | What it does |
 | --- | --- |
 | `manifest.json` | Extension config (MV3) |
-| `background.js` | Scheduled checks, alert decisions, badge |
+| `background.js` | Schedules checks, shows notifications and the badge |
+| `lib/check.js` | One full check: positions, details, prices and alert decisions (shared by the extension and the web dashboard) |
 | `lib/chains.js` | Chains, Pool/Oracle/Morpho addresses, RPCs |
 | `lib/aave.js` | `getUserAccountData` encode/decode |
 | `lib/reserves.js` | Per-asset reads via Multicall3 (Aave and Spark) |
@@ -90,6 +95,7 @@ Unit tests cover decoding, alert logic, risk math (liquidation prices, what-if, 
 | `popup/`, `options/`, `ui/` | Toolbar dashboard and settings |
 | `tests/` | Unit tests |
 | `pro/` | Veynt Pro server (Cloudflare Worker + D1) |
+| `site/` | veynt.app (static site on Cloudflare Pages): home, web dashboard, calculator, Pro signup. `site/js/veynt/` is a copy of `lib/`, kept in sync with `npm run sync-site` and checked by the tests |
 
 ## Not financial advice
 

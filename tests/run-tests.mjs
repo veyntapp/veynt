@@ -279,4 +279,18 @@ console.log('predict.js (Pro)');
   });
 }
 
+// The veynt.app dashboard and calculator run a copy of lib/ (site/js/veynt/). Keep it identical: npm run sync-site
+{
+  const { readdirSync, readFileSync, existsSync } = await import('node:fs');
+  const lib = new URL('../lib/', import.meta.url);
+  const siteLib = new URL('../site/js/veynt/', import.meta.url);
+  if (existsSync(siteLib)) {
+    test('site/js/veynt is an exact copy of lib/', () => {
+      const names = readdirSync(lib).filter((n) => n.endsWith('.js')).sort();
+      assert.deepEqual(readdirSync(siteLib).filter((n) => n.endsWith('.js')).sort(), names);
+      for (const n of names) assert.equal(readFileSync(new URL(n, siteLib), 'utf8'), readFileSync(new URL(n, lib), 'utf8'), `${n} differs: run npm run sync-site`);
+    });
+  }
+}
+
 console.log(`\n${passed} tests passed`);

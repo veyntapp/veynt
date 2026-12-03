@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Veynt — Liquidation alerts for Aave, Spark and Morpho, read-only</title>
+  <meta name="description" content="Veynt is a free, read-only Chrome extension that watches your Aave, Spark and Morpho positions and alerts you before liquidation. No wallet connection, no keys.">
+  <meta property="og:title" content="Veynt — Know before you get liquidated">
+  <meta property="og:description" content="Read-only Chrome extension that alerts you when your Aave, Spark or Morpho health factor drops. No wallet connection, no keys.">
+  <meta property="og:url" content="https://veynt.app/">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#0b0f14">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon32.png">
+  <link rel="apple-touch-icon" href="/assets/icon128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <style>
+    :root {
+      --bg: #0b0f14; --panel: #121821; --panel-2: #18202b; --line: #222c39;
+      --text: #e7edf5; --body: #c4cfdb; --muted: #95a3b4;
+      --accent: #3ddc97; --warn: #f5a524; --danger: #ff5c63;
+    }
+    * { box-sizing: border-box; }
+    html { color-scheme: dark; scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    a:hover { color: #7be8b8; }
+    h1, h2, h3 { font-family: "Space Grotesk", Inter, sans-serif; letter-spacing: -0.02em; margin: 0; }
+    p { margin: 0; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    /* Header */
+    header { border-bottom: 1px solid var(--line); position: sticky; top: 0; background: rgba(11, 15, 20, 0.92); backdrop-filter: blur(8px); z-index: 10; }
+    header .wrap { display: flex; align-items: center; justify-content: space-between; height: 68px; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
+    .brand:hover { color: var(--text); }
+    .brand span { font-family: "Space Grotesk", Inter, sans-serif; font-weight: 700; letter-spacing: 0.14em; font-size: 18px; }
+    nav ul { display: flex; gap: 24px; list-style: none; margin: 0; padding: 0; }
+    nav a { color: var(--muted); text-decoration: none; font-size: 14.5px; }
+    nav a:hover { color: var(--text); }
+
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 10px; font-weight: 600; font-size: 15.5px; text-decoration: none; border: 1px solid var(--line); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #06281a; }
+    .btn-primary:hover { background: #5be5a9; color: #06281a; }
+    .btn-ghost { color: var(--text); background: var(--panel); }
+    .btn-ghost:hover { color: var(--text); border-color: #35435a; }
+    .store-note { color: var(--muted); font-size: 14px; margin: -12px 0 22px; }
+
+    /* Hero */
+    .hero { padding: 72px 0 64px; }
+    .hero .wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 56px; align-items: center; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; margin-bottom: 22px; }
+    .eyebrow i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; }
+    .hero h1 { font-size: 60px; line-height: 1.04; margin-bottom: 20px; }
+    .hero h1 em { font-style: normal; color: var(--accent); }
+    .lede { font-size: 19px; color: var(--body); max-width: 33em; margin-bottom: 30px; }
+    .ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 26px; }
+    .checks { display: flex; flex-wrap: wrap; gap: 8px 22px; list-style: none; padding: 0; margin: 0; color: var(--muted); font-size: 14.5px; }
+    .checks li { display: flex; align-items: center; gap: 8px; }
+    .calc-link { margin-top: 18px; font-size: 15px; }
+    .shot { justify-self: center; width: 100%; max-width: 380px; }
+    .shot figure { margin: 0; }
+    .shot img { display: block; width: 100%; height: auto; border-radius: 16px; border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
+    .shot figcaption { color: var(--muted); font-size: 13px; text-align: center; margin-top: 12px; }
+
+    /* Sections */
+    section { padding: 72px 0; border-top: 1px solid var(--line); }
+    .section-head { max-width: 640px; margin-bottom: 40px; }
+    .kicker { color: var(--accent); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 10px; }
+    .section-head h2 { font-size: 38px; line-height: 1.12; margin-bottom: 12px; }
+    .section-head p { color: var(--body); font-size: 17.5px; }
+
+    .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; list-style: none; padding: 0; margin: 0; counter-reset: step; }
+    .steps li { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 24px; counter-increment: step; }
+    .steps li::before { content: counter(step); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: rgba(61, 220, 151, 0.12); color: var(--accent); font-weight: 700; font-family: "Space Grotesk", Inter, sans-serif; margin-bottom: 16px; }
+    .steps h3 { font-size: 19px; margin-bottom: 6px; }
+    .steps p { color: var(--body); font-size: 15.5px; }
+
+    .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+    .feature { border: 1px solid var(--line); border-radius: 14px; padding: 24px; }
+    .feature svg { color: var(--accent); margin-bottom: 14px; }
+    .feature h3 { font-size: 18px; margin-bottom: 6px; }
+    .feature p { color: var(--body); font-size: 15px; }
+    .levels { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+    .lvl { font-size: 12.5px; font-weight: 600; border-radius: 6px; padding: 3px 8px; }
+    .lvl.ok { background: rgba(61, 220, 151, 0.12); color: var(--accent); }
+    .lvl.warn { background: rgba(245, 165, 36, 0.14); color: var(--warn); }
+    .lvl.danger { background: rgba(255, 92, 99, 0.16); color: var(--danger); }
+
+    .trust { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 26px; }
+    .card h3 { font-size: 19px; margin-bottom: 14px; }
+    .card ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+    .card li { display: flex; gap: 12px; align-items: flex-start; color: var(--body); font-size: 15.5px; }
+    .card li svg { flex: none; margin-top: 3px; }
+    .card li strong { color: var(--text); font-weight: 600; }
+    .card .more { margin-top: 18px; font-size: 15px; }
+
+    .faq { max-width: 760px; display: grid; gap: 12px; }
+    details { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+    summary { cursor: pointer; list-style: none; padding: 18px 22px; font-weight: 600; display: flex; justify-content: space-between; gap: 16px; align-items: center; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "+"; color: var(--muted); font-size: 22px; font-weight: 400; line-height: 1; }
+    details[open] summary::after { content: "−"; }
+    details p { padding: 0 22px 20px; color: var(--body); font-size: 15.5px; }
+    summary:focus-visible, .btn:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    .cta-band { text-align: center; }
+    .cta-band h2 { font-size: 40px; margin-bottom: 12px; }
+    .cta-band p { color: var(--body); font-size: 17.5px; margin-bottom: 26px; }
+    .cta-band .ctas { justify-content: center; margin-bottom: 0; }
+
+    footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+    footer .wrap { padding-top: 28px; padding-bottom: 44px; display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
+    footer a { color: var(--muted); overflow-wrap: anywhere; }
+    footer a:hover { color: var(--text); }
+    footer .links { display: flex; gap: 20px; }
+
+    @media (max-width: 920px) {
+      .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+      .hero h1 { font-size: 46px; }
+      .steps, .features { grid-template-columns: minmax(0, 1fr); }
+      .trust { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (min-width: 600px) and (max-width: 920px) {
+      .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      nav li.hide-sm { display: none; }
+      nav ul { gap: 14px; }
+      .hero { padding-top: 48px; }
+      .hero h1 { font-size: 38px; }
+      .lede { font-size: 17px; }
+      .section-head h2, .cta-band h2 { font-size: 30px; }
+      section { padding: 56px 0; }
+      .ctas .btn { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Veynt home">
+        <svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" rx="22" fill="#121821"/>
+          <path d="M37 19.1 A17 17 0 0 0 37 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <path d="M63 19.1 A17 17 0 0 1 63 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <circle cx="50" cy="30" r="7" fill="#3ddc97"/>
+          <path d="M22 50 L50 86 L78 50" fill="none" stroke="#3ddc97" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>VEYNT</span>
+      </a>
+      <nav aria-label="Main">
+        <ul>
+          <li class="hide-sm"><a href="#how">How it works</a></li>
+          <li class="hide-sm"><a href="#safety">Safety</a></li>
+          <li class="hide-sm"><a href="#faq">FAQ</a></li>
+          <li><a href="/app/">Dashboard</a></li>
+          <li><a href="/calculator/">Calculator</a></li>
+          <li><a href="/pro/">Pro</a></li>
+          <li class="hide-sm"><a href="/support/">Support</a></li>
+          <li class="hide-sm"><a href="/privacy/">Privacy</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div class="wrap">
+        <div>
+          <p class="eyebrow"><i aria-hidden="true"></i> Free Chrome extension</p>
+          <h1>Know before you get <em>liquidated.</em></h1>
+          <p class="lede">Veynt watches your Aave, Spark and Morpho positions on Ethereum, Arbitrum, Base, Optimism and Polygon, and sends a desktop alert when your health factor drops. Read-only: no wallet connection, no keys, nothing to sign.</p>
+          <div class="ctas">
+            <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">Add to Chrome — free</a>
+            <a class="btn btn-ghost" href="#how">See how it works</a>
+          </div>
+          <ul class="checks">
+            <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Read-only</li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>No tracking</li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Free</li>
+          </ul>
+          <p class="calc-link">No extension? <a href="/app/">Use the web dashboard</a> or the <a href="/calculator/">liquidation calculator</a> →</p>
+        </div>
+        <div class="shot">
+          <figure>
+            <img src="/assets/popup.png" width="380" height="600" alt="The Veynt popup showing three positions: Ethereum Aave V3 with health factor 1.14 marked Danger, Spark on Ethereum at 1.27 and Morpho cbBTC/USDC on Base at 1.29, both marked Watch">
+            <figcaption>The Veynt popup (example data)</figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+
+    <section id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">How it works</p>
+          <h2 id="how-title">Set it up in a minute. Then forget about it.</h2>
+          <p>Veynt runs quietly in your browser and only speaks up when a position needs your attention.</p>
+        </div>
+        <ol class="steps">
+          <li>
+            <h3>Paste a wallet address</h3>
+            <p>Add up to 5 public addresses. Veynt never connects to your wallet or asks you to sign anything.</p>
+          </li>
+          <li>
+            <h3>Veynt checks every 5 minutes</h3>
+            <p>It reads your Aave V3, Spark and Morpho collateral, debt and health factor straight from the blockchain, on 5 chains.</p>
+          </li>
+          <li>
+            <h3>Get alerted in time</h3>
+            <p>A desktop alert fires when your health factor crosses your warning or danger level, so you can add collateral or repay.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">Features</p>
+          <h2 id="features-title">Everything you check by hand, watched for you.</h2>
+        </div>
+        <div class="features">
+          <div class="feature">
+            <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M12 19v2M5 12H3M21 12h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+            <h3>Health factor alerts</h3>
+            <p>Two levels you control. By default: a warning below 1.5 and a danger alert below 1.2.</p>
+            <div class="levels" aria-hidden="true"><span class="lvl ok">Safe</span><span class="lvl warn">Watch</span><span class="lvl danger">Danger</span></div>
+          </div>
+          <div class="feature">
+            <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 21h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 3"/></svg>
+            <h3>Your liquidation buffer</h3>
+            <p>See how far your collateral can fall before liquidation, in plain percentages, for every position.</p>
+          </div>
+          <div class="feature">
+            <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.6 2.5 2 2.5.9 2.5 2-1 2-2.5 2c-1 0-2-.5-2.5-1.5M12 6.5V8M12 16v1.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <h3>Stablecoin depeg alerts</h3>
+            <p>Get told when USDT, USDC, DAI, USDe or USDS moves more than 0.5% away from $1. You set the threshold.</p>
+          </div>
+          <div class="feature">
+            <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="6" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="18" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8l2.3 2.3M16 8l-2.3 2.3M8 16l2.3-2.3M16 16l-2.3-2.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <h3>5 chains, one view</h3>
+            <p>Ethereum, Arbitrum, Base, Optimism and Polygon, all in one popup, riskiest position first.</p>
+          </div>
+          <div class="feature">
+            <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="14" y="6" width="5" height="4" rx="1" fill="currentColor"/><path d="M8 20h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <h3>Toolbar badge</h3>
+            <p>Your lowest health factor shows on the Veynt icon whenever something is at risk, so you see it at a glance.</p>
+          </div>
+          <div class="feature">
+            <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M4 12h16M4 17h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="17" cy="7" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="14" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            <h3>Your settings, your RPC</h3>
+            <p>Change alert levels and check frequency, turn chains on or off, or use your own RPC link for faster checks.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="safety" aria-labelledby="safety-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">Safety</p>
+          <h2 id="safety-title">Read-only by design. It can't touch your funds.</h2>
+          <p>Fake wallet extensions are everywhere. Veynt is built so there's nothing to steal: it never asks for anything that could move money.</p>
+        </div>
+        <div class="trust">
+          <div class="card">
+            <h3>Veynt never asks for</h3>
+            <ul>
+              <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" stroke="#ff5c63" stroke-width="2.4" stroke-linecap="round"/></svg><span><strong>Private keys or seed phrases.</strong> Ever. If something claiming to be Veynt asks, it isn't us.</span></li>
+              <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" stroke="#ff5c63" stroke-width="2.4" stroke-linecap="round"/></svg><span><strong>A wallet connection or signature.</strong> You only paste a public address.</span></li>
+              <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" stroke="#ff5c63" stroke-width="2.4" stroke-linecap="round"/></svg><span><strong>An account or email.</strong> No sign-up, no tracking, no ads.</span></li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Only 3 Chrome permissions</h3>
+            <ul>
+              <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Storage</strong> to keep your wallets and settings in your browser</span></li>
+              <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Alarms</strong> to run a check every few minutes</span></li>
+              <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Notifications</strong> to show your alerts</span></li>
+            </ul>
+            <p class="more">It can't read the sites you visit. Details in our <a href="/privacy/">privacy policy</a>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" aria-labelledby="faq-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">FAQ</p>
+          <h2 id="faq-title">Questions</h2>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>Is Veynt free?</summary>
+            <p>Yes. Veynt is free, with up to 5 wallets. No account or payment needed.</p>
+          </details>
+          <details>
+            <summary>Does it work when Chrome is closed?</summary>
+            <p>The extension only runs while Chrome is open. For alerts when your browser is closed, <a href="/pro/">Veynt Pro</a> (free beta) checks your positions every 5 minutes from our server and emails you. Either way, don't rely on Veynt as your only safeguard for large positions.</p>
+          </details>
+          <details>
+            <summary>Can I use Veynt without the extension?</summary>
+            <p>Yes. The <a href="/app/">web dashboard</a> shows the same positions, liquidation prices, what-if tools and stablecoin prices on any browser, including on your phone. It checks only while the page is open, so for alerts around the clock use the extension or <a href="/pro/">Veynt Pro</a>.</p>
+          </details>
+          <details>
+            <summary>Which protocols and chains does it support?</summary>
+            <p>Aave V3 core markets on Ethereum, Arbitrum, Base, Optimism and Polygon, Spark on Ethereum, and Morpho on all five chains (Morpho is opt-in, since finding your markets uses Morpho's API). Using something else? Tell us.</p>
+          </details>
+          <details>
+            <summary>Where does the data come from?</summary>
+            <p>Positions are read directly from each protocol's smart contracts through public blockchain nodes (or your own). It's the same health factor the protocol's app shows. Prices come from DefiLlama. The code is open source: <a href="https://github.com/veyntapp/veynt">github.com/veyntapp/veynt</a>.</p>
+          </details>
+          <details>
+            <summary>Is this financial advice?</summary>
+            <p>No. Veynt shows public data and alerts you when it crosses levels you choose. What you do next is up to you.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band" aria-labelledby="cta-title">
+      <div class="wrap">
+        <h2 id="cta-title">Stop checking your health factor at 3 a.m.</h2>
+        <p>Free, and set up in a minute. Let Veynt keep watch.</p>
+        <div class="ctas">
+          <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">Add to Chrome — free</a>
+          <a class="btn btn-ghost" href="/privacy/">Read the privacy policy</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Veynt · Not financial advice.</span>
+      <div class="links">
+        <a href="/app/">Dashboard</a>
+        <a href="/calculator/">Calculator</a>
+        <a href="/support/">Support</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
+        <a href="mailto:veyntapp@gmail.com">veyntapp@gmail.com</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,10 +1,10 @@
 {
   "name": "veynt",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "description": "Read-only liquidation alerts for Aave, Spark and Morpho borrowers (browser extension)",
   "license": "AGPL-3.0-only",
   "homepage": "https://veynt.app",
   "type": "module",
-  "scripts": { "test": "node tests/run-tests.mjs" }
+  "scripts": { "test": "node tests/run-tests.mjs", "sync-site": "cp lib/*.js site/js/veynt/" }
 }

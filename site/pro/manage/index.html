@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0f14">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon32.png">
+  <link rel="apple-touch-icon" href="/assets/icon128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="/pro/pro.css">
+  <title>Manage your alerts — Veynt Pro</title>
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Veynt home">
+        <svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" rx="22" fill="#121821"/>
+          <path d="M37 19.1 A17 17 0 0 0 37 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <path d="M63 19.1 A17 17 0 0 1 63 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <circle cx="50" cy="30" r="7" fill="#3ddc97"/>
+          <path d="M22 50 L50 86 L78 50" fill="none" stroke="#3ddc97" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>VEYNT</span>
+      </a>
+      <nav aria-label="Main">
+        <ul>
+          <li class="hide-sm"><a href="/">Home</a></li>
+          <li><a href="/app/">Dashboard</a></li>
+          <li><a href="/calculator/">Calculator</a></li>
+          <li><a href="/pro/">Pro</a></li>
+          <li class="hide-sm"><a href="/support/">Support</a></li>
+          <li class="hide-sm"><a href="/privacy/">Privacy</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="wrap">
+      <p class="eyebrow">Veynt Pro · free beta</p>
+      <h1 style="font-size:38px">Your alerts</h1>
+      <p class="msg" id="loading">Loading…</p>
+      <div id="app" hidden>
+        <div class="banner" id="banner"></div>
+        <form class="form card" id="manage" novalidate>
+          <p class="note" id="account"></p>
+          <div>
+            <div style="font-size:14px;color:var(--muted);margin-bottom:6px">Wallets (up to 5)</div>
+            <div id="wallets" style="display:grid;gap:8px"></div>
+            <button type="button" class="btn-link" id="add-wallet" style="margin-top:8px">+ Add another wallet</button>
+          </div>
+          <div class="grid2">
+            <label>Warning below (health factor)<input type="number" id="warnHF" step="0.01" min="1.01" max="5"></label>
+            <label>Danger below<input type="number" id="dangerHF" step="0.01" min="1.01" max="5"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="predictive"><span>Predictive alerts<small>Time to liquidation at the current price trend, market price vs the protocol's price feed, and interest wearing down your margin.</small></span></label>
+          <label class="check"><input type="checkbox" id="riskEvents"><span>Risk events<small>Liquidation threshold or LTV cuts on your collateral, paused or frozen markets.</small></span></label>
+          <label class="check"><input type="checkbox" id="rateAlerts"><span>Borrow rate alerts</span></label>
+          <label class="check"><input type="checkbox" id="morpho"><span>Watch Morpho positions<small>Uses Morpho's public API, which sees your addresses.</small></span></label>
+          <details>
+            <summary>Advanced</summary>
+            <div class="grid2" style="margin-top:12px">
+              <label>Warn when liquidation is within (hours)<input type="number" id="ttlHours" min="1" max="72" step="1"></label>
+              <label>Warn when interest crosses your warning level within (days)<input type="number" id="driftDays" min="1" max="90" step="1"></label>
+              <label>Warn when collateral trades this % below the protocol price<input type="number" id="gapPct" min="0.5" max="20" step="0.5"></label>
+              <label>Borrow rate above (% APY)<input type="number" id="rateMaxPct" min="1" max="200" step="0.5"></label>
+              <label>Or rises by (points) in 24 hours<input type="number" id="rateJumpPts" min="0.5" max="100" step="0.5"></label>
+            </div>
+          </details>
+          <div class="row-actions">
+            <button class="btn btn-primary" type="submit" id="save">Save</button>
+            <button class="btn" type="button" id="test">Send test email</button>
+            <button class="btn" type="button" id="toggle"></button>
+            <span class="msg" id="msg" role="status"></span>
+          </div>
+        </form>
+        <div class="section">
+          <h2 style="font-size:20px">Delete your data</h2>
+          <p class="note" style="margin-bottom:12px">Removes your email, wallets, settings and alert history from Veynt Pro. This can't be undone.</p>
+          <button class="btn btn-danger" type="button" id="delete">Delete my data</button>
+        </div>
+      </div>
+      <div class="card done" id="gone" hidden><h2>Your data is deleted</h2><p style="color:var(--body)">Veynt Pro won't email you again. You can <a href="/pro/">sign up again</a> anytime.</p></div>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Veynt · Not financial advice.</span>
+      <div class="links">
+        <a href="/">Home</a>
+        <a href="/app/">Dashboard</a>
+        <a href="/calculator/">Calculator</a>
+        <a href="/support/">Support</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
+      </div>
+    </div>
+  </footer>
+  <script type="module" src="/js/pro.js"></script>
+</body>
+</html>

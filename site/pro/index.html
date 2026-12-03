@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0f14">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon32.png">
+  <link rel="apple-touch-icon" href="/assets/icon128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="/pro/pro.css">
+  <title>Veynt Pro — 24/7 liquidation alerts by email (free beta)</title>
+  <meta name="description" content="Veynt Pro watches your Aave, Spark and Morpho positions around the clock and emails you before liquidation, with predictive alerts and protocol risk events. Free beta.">
+  <link rel="canonical" href="https://veynt.app/pro/">
+  <meta property="og:title" content="Veynt Pro — liquidation alerts that never sleep">
+  <meta property="og:description" content="24/7 email alerts for Aave, Spark and Morpho, with predictive warnings and protocol risk events. Free beta.">
+  <meta property="og:url" content="https://veynt.app/pro/">
+  <meta property="og:type" content="website">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Veynt home">
+        <svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" rx="22" fill="#121821"/>
+          <path d="M37 19.1 A17 17 0 0 0 37 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <path d="M63 19.1 A17 17 0 0 1 63 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <circle cx="50" cy="30" r="7" fill="#3ddc97"/>
+          <path d="M22 50 L50 86 L78 50" fill="none" stroke="#3ddc97" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>VEYNT</span>
+      </a>
+      <nav aria-label="Main">
+        <ul>
+          <li class="hide-sm"><a href="/">Home</a></li>
+          <li><a href="/app/">Dashboard</a></li>
+          <li><a href="/calculator/">Calculator</a></li>
+          <li><a href="/pro/" aria-current="page">Pro</a></li>
+          <li class="hide-sm"><a href="/support/">Support</a></li>
+          <li class="hide-sm"><a href="/privacy/">Privacy</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="wrap">
+      <p class="eyebrow">Veynt Pro · free beta</p>
+      <h1>Liquidation alerts that never sleep.</h1>
+      <p class="lede">The extension only works while your browser is open. Pro watches your Aave, Spark and Morpho positions around the clock from our server, and emails you while there's still time to act.</p>
+
+      <div class="features">
+        <div class="card feature">
+          <span class="tag">24/7</span>
+          <h2>Email alerts, browser closed</h2>
+          <p>Health factor warnings, liquidation prices and borrow rate spikes, checked every 5 minutes, day and night.</p>
+        </div>
+        <div class="card feature">
+          <span class="tag">Predictive</span>
+          <h2>Warnings before the drop</h2>
+          <ul>
+            <li>Time to liquidation at the current price trend</li>
+            <li>Market price vs the protocol's price feed</li>
+            <li>Interest slowly wearing down your margin</li>
+          </ul>
+        </div>
+        <div class="card feature">
+          <span class="tag">Risk events</span>
+          <h2>When the rules change</h2>
+          <ul>
+            <li>Liquidation threshold or LTV cuts on your collateral</li>
+            <li>Markets paused or frozen</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card" id="signup-card">
+        <form class="form" id="signup" novalidate>
+          <h2 style="font-size:24px">Join the beta</h2>
+          <label>Email
+            <input type="email" id="email" autocomplete="email" placeholder="you@example.com" required>
+          </label>
+          <div>
+            <div style="font-size:14px;color:var(--muted);margin-bottom:6px">Wallets to watch (up to 5, public addresses only)</div>
+            <div id="wallets" style="display:grid;gap:8px"></div>
+            <button type="button" class="btn-link" id="add-wallet" style="margin-top:8px">+ Add another wallet</button>
+          </div>
+          <label class="check"><input type="checkbox" id="morpho"><span>Also watch Morpho positions<small>Finding your Morpho markets uses Morpho's public API, which sees the addresses you add.</small></span></label>
+          <label class="check"><input type="checkbox" id="agree"><span>I understand Pro is a free beta: alerts can be late or missed, and they aren't financial advice. I've read the <a href="/privacy/#pro">privacy policy</a>.</span></label>
+          <div class="row-actions">
+            <button class="btn btn-primary" type="submit" id="submit">Get 24/7 alerts</button>
+            <span class="msg" id="msg" role="status"></span>
+          </div>
+          <p class="note">Read-only: Veynt never asks for keys, signatures or a wallet connection. We store your email, the addresses you add and your alert settings, and you can delete them anytime.</p>
+        </form>
+        <div class="done" id="done" hidden>
+          <h2>Check your email</h2>
+          <p style="color:var(--body)">We sent a confirmation link to <strong id="done-email"></strong>. Alerts start once you click it. Nothing there? Check spam, or <button class="btn-link" id="again">try again</button>.</p>
+        </div>
+      </div>
+
+      <section class="section">
+        <h2>Questions</h2>
+        <details><summary>Is Pro free?</summary><p>Yes, during the beta. If Pro becomes paid later, beta members hear about it first, and nothing is charged without you choosing to subscribe. You can delete your data at any time.</p></details>
+        <details><summary>What if the beta is full?</summary><p>You'll go on the waitlist and get an email the moment a spot opens.</p></details>
+        <details><summary>How fast are the alerts?</summary><p>Positions are checked every 5 minutes. Email delivery usually takes seconds, but alerts can be delayed or missed (provider outages, spam filters), so don't rely on Veynt as your only safeguard.</p></details>
+        <details><summary>What does Veynt Pro store?</summary><p>Your email, the public addresses you add with their labels, your alert settings and a short history of alerts sent (so you don't get repeats). Never keys, seed phrases or signatures. Details are in the <a href="/privacy/#pro">privacy policy</a>.</p></details>
+        <details><summary>Do I still need the extension?</summary><p>No, Pro works on its own. The free <a href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf">extension</a> adds the dashboard, what-if slider and instant alerts while your browser is open.</p></details>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Veynt · Not financial advice.</span>
+      <div class="links">
+        <a href="/">Home</a>
+        <a href="/app/">Dashboard</a>
+        <a href="/calculator/">Calculator</a>
+        <a href="/support/">Support</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
+      </div>
+    </div>
+  </footer>
+  <script type="module" src="/js/pro.js"></script>
+</body>
+</html>
