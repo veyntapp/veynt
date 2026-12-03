@@ -1,6 +1,6 @@
 # Veynt
 
-**Read-only liquidation alerts for Aave, Spark and Morpho borrowers.** A free browser extension that watches your lending positions and warns you before they get liquidated. No wallet connection, no keys, no signatures, no server.
+**Read-only liquidation alerts for Aave, Spark and Morpho borrowers.** A free browser extension and web dashboard that watch your lending positions and warn you before they get liquidated. No wallet connection, no keys, no signatures. A free Veynt account (email + password) keeps your wallets in sync between the extension, the dashboard and optional email alerts.
 
 [Chrome Web Store](https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf) · [Website](https://veynt.app) · [Web dashboard](https://veynt.app/app/) · [Free liquidation calculator](https://veynt.app/calculator/) · [Privacy](https://veynt.app/privacy/)
 
@@ -24,17 +24,18 @@
 
 ## Web dashboard
 
-[veynt.app/app](https://veynt.app/app/) shows the same positions without the extension, in any browser including on phones: health factors, liquidation prices, the what-if tools, borrow rates and stablecoin prices, with the same settings. It runs the extension's own check (`lib/check.js`) inside the page. There's no account and no Veynt server: wallets and settings stay in the browser's local storage, and addresses go only to the RPCs (and to Morpho's API if Morpho is on). It checks only while the page is open, with optional browser notifications. The site's source is in [`site/`](site/).
+[veynt.app/app](https://veynt.app/app/) shows the same positions without the extension, in any browser including on phones: health factors, liquidation prices, the what-if tools, borrow rates and stablecoin prices, with the same settings. It runs the extension's own check (`lib/check.js`) inside the page. It needs the same Veynt account as the extension; the wallet list and shared settings come from the account, and positions are read from the browser, so addresses go to the RPCs (and to Morpho's API if Morpho is on), not to Veynt's server. It checks only while the page is open, with optional browser notifications. The site's source is in [`site/`](site/).
 
 ## Veynt Pro (free beta)
 
-Browsers only run extensions while they're open, so [Veynt Pro](https://veynt.app/pro/) watches positions from a server and emails alerts 24/7. It adds predictive alerts (time to liquidation at the current price trend, market price vs the protocol's price feed, interest drift) and risk events (liquidation threshold or LTV cuts, paused or frozen markets). The server is a Cloudflare Worker in [`pro/`](pro/) that reuses this extension's `lib/` code. Pro stores only what alerts need (email, addresses, settings), and users can delete it anytime.
+Browsers only run extensions while they're open, so [Veynt Pro](https://veynt.app/pro/) email alerts, switched on from the dashboard, watch your account's wallets from a server 24/7. It adds predictive alerts (time to liquidation at the current price trend, market price vs the protocol's price feed, interest drift) and risk events (liquidation threshold or LTV cuts, paused or frozen markets). The server is a Cloudflare Worker in [`pro/`](pro/) that reuses this extension's `lib/` code. The same Worker runs accounts (`/api/auth/*`, `/api/account`). Users can delete their account and data anytime.
 
 ## Privacy and safety
 
 - You paste a public address. Veynt never asks for a private key, seed phrase, signature or wallet connection, and it cannot move funds.
-- Permissions: `storage`, `alarms` and `notifications` only. No host permissions, no content scripts.
-- No accounts, analytics, tracking or ads. Everything is stored locally in your browser.
+- Permissions: `storage`, `alarms` and `notifications` only. No host permissions, no content scripts. The extension reaches api.veynt.app (sign-in and sync) through CORS.
+- A Veynt account (email + password) is required. The server stores the email, a salted PBKDF2 password hash, the wallet addresses and labels, and shared settings. RPC links, Own RPC only, notification choices and check results stay in the browser. No analytics, tracking or ads.
+- Positions are read from the browser, not by Veynt's server (except for users who turn on email alerts).
 - Reads go to public RPCs by default (PublicNode, with backups). An RPC operator can see which address is checked and your IP.
 - **Own RPC only** mode uses only the RPCs you set (including a local node) and never falls back to a public provider. If your RPC goes down, Veynt stops checking that chain and tells you.
 - **Morpho is off by default** because finding your markets means asking Morpho's API about your address. It's also forced off in Own RPC only mode.
@@ -63,6 +64,8 @@ All ABI encoding and decoding is hand-written in `lib/abi.js`. There are no runt
 
 ## Install from source
 
+The extension needs a Veynt account; it signs in against api.veynt.app.
+
 1. Clone this repo.
 2. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
 3. Click **Load unpacked** and pick this folder (the one with `manifest.json`).
@@ -82,6 +85,7 @@ Unit tests cover decoding, alert logic, risk math (liquidation prices, what-if, 
 | `manifest.json` | Extension config (MV3) |
 | `background.js` | Schedules checks, shows notifications and the badge |
 | `lib/check.js` | One full check: positions, details, prices and alert decisions (shared by the extension and the web dashboard) |
+| `lib/account.js` | Sign-in, session and wallet/settings sync with api.veynt.app |
 | `lib/chains.js` | Chains, Pool/Oracle/Morpho addresses, RPCs |
 | `lib/aave.js` | `getUserAccountData` encode/decode |
 | `lib/reserves.js` | Per-asset reads via Multicall3 (Aave and Spark) |
@@ -94,7 +98,7 @@ Unit tests cover decoding, alert logic, risk math (liquidation prices, what-if, 
 | `lib/abi.js` | Minimal ABI encoding/decoding |
 | `popup/`, `options/`, `ui/` | Toolbar dashboard and settings |
 | `tests/` | Unit tests |
-| `pro/` | Veynt Pro server (Cloudflare Worker + D1) |
+| `pro/` | Veynt API: accounts and Pro email alerts (Cloudflare Worker + D1) |
 | `site/` | veynt.app (static site on Cloudflare Pages): home, web dashboard, calculator, Pro signup. `site/js/veynt/` is a copy of `lib/`, kept in sync with `npm run sync-site` and checked by the tests |
 
 ## Not financial advice

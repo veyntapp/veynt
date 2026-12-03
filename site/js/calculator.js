@@ -7,6 +7,7 @@ const MARKETS = aaveStyleMarkets({ chainsEnabled: {} }); // Aave V3 on 5 chains 
 import { getPosition, isAddress } from './veynt/aave.js';
 import { loadReserves, loadUserAssets } from './veynt/reserves.js';
 import { buildModel, withLiquidationPrices, hfAfterMove, toReachTarget } from './veynt/risk.js';
+import { session, updateNav } from './account.js';
 
 const WARN_HF = 1.5;
 const DANGER_HF = 1.2;
@@ -38,7 +39,25 @@ const reservesFor = (c) => { // c is a market: { id, chain, pool, oracle }
   return reserveCache.get(c.id);
 };
 
+/** Checking a wallet needs a free Veynt account. The address stays in the link (#…), never sent to Veynt. */
+function needsLogin(address) {
+  if (session()) return false;
+  const next = encodeURIComponent(`/calculator/#${address}`);
+  const status = $('status');
+  status.className = 'status gate';
+  status.replaceChildren(
+    'Checking a wallet needs a free Veynt account. ',
+    el('a', { href: `/signup/?next=${next}`, text: 'Create one' }),
+    ' or ',
+    el('a', { href: `/login/?next=${next}`, text: 'log in' }),
+    ', and you’ll come straight back here.',
+  );
+  $('results').replaceChildren();
+  return true;
+}
+
 async function check(address) {
+  if (needsLogin(address)) return;
   const btn = $('check-btn');
   const status = $('status');
   const results = $('results');
@@ -260,6 +279,7 @@ $('check-form').addEventListener('submit', (e) => {
 for (const id of ['p-amount', 'p-price', 'p-lt', 'p-debt']) $(id).addEventListener('input', plan);
 $('p-asset').addEventListener('change', setAsset);
 
+updateNav();
 plan();
 loadPrices().then(setAsset);
 const fromHash = decodeURIComponent(location.hash.slice(1));

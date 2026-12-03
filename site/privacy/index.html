@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy Policy — Veynt</title>
-  <meta name="description" content="Veynt is a read-only Chrome extension that collects no personal data. Here is exactly what it stores and sends.">
+  <meta name="description" content="What Veynt stores for your account (email, hashed password, wallet addresses, settings), what it sends and to whom, and how to delete it.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230e141c'/%3E%3Ccircle cx='50' cy='30' r='11' fill='%233ddc97'/%3E%3Cpath d='M20 50 L50 86 L80 50' fill='none' stroke='%233ddc97' stroke-width='13' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -77,7 +77,7 @@
         </svg>
         <span>VEYNT</span>
       </a>
-      <nav class="pnav" style="display:flex;gap:20px"><a href="/app/">Dashboard</a><a href="/calculator/">Calculator</a><a href="/pro/">Pro</a><a href="/support/">Support</a><a href="mailto:veyntapp@gmail.com">Contact</a></nav>
+      <nav class="pnav" style="display:flex;gap:20px"><a href="/app/">Dashboard</a><a href="/calculator/">Calculator</a><a href="/pro/">Pro</a><a href="/support/">Support</a><a href="mailto:veyntapp@gmail.com">Contact</a><a href="/login/" data-nav-login>Log in</a></nav>
     </div>
   </header>
 
@@ -87,20 +87,24 @@
       <p class="updated">Last updated: December 3, 2026</p>
 
       <div class="summary">
-        <p><strong>In short:</strong> Veynt collects nothing about you. Your wallet addresses and settings stay in your browser. Veynt only reads public blockchain data, and it can never move your funds.</p>
+        <p><strong>In short:</strong> Veynt needs a free account: an email and a password. We store your email, a scrambled (hashed) version of your password, the public wallet addresses you add and your settings, so they're the same in the extension, the web dashboard and email alerts. Veynt only reads public blockchain data and can never move your funds. We don't sell or share your data, and you can delete your account at any time.</p>
       </div>
 
       <h2>What Veynt is</h2>
-      <p>Veynt is a read-only Chrome extension that alerts you when your Aave, Spark or Morpho lending positions get close to liquidation, and when major stablecoins move away from $1. You add a public wallet address; Veynt checks it on a schedule and shows desktop alerts.</p>
+      <p>Veynt is a read-only service that alerts you when your Aave, Spark or Morpho lending positions get close to liquidation, and when major stablecoins move away from $1. It comes as a browser extension, a web dashboard at veynt.app, and optional email alerts (Veynt Pro). You add public wallet addresses; Veynt checks them and alerts you.</p>
 
-      <h2>What Veynt stores, and where</h2>
-      <p>Veynt saves the following in your browser's local extension storage, on your own computer:</p>
+      <h2 id="account">Your Veynt account</h2>
+      <p>To use the extension, the dashboard or the wallet check in the calculator, you create an account with an email address and a password.</p>
       <ul>
-        <li>The wallet addresses and optional labels you add</li>
-        <li>Your settings (alert levels, check frequency, chains, any custom RPC links)</li>
-        <li>The latest check results and a short alert history, so the same alert isn't repeated</li>
+        <li><strong>What we store on our server:</strong> your email address; your password, only as a salted PBKDF2-SHA256 hash (we can't read it); the public wallet addresses and labels you add; your shared settings (alert levels, check frequency, chains, Spark and Morpho choices); whether you've confirmed your email; and sign-in sessions (a random token per device, stored only as a hash, with the device type "web" or "extension" and when it was last used).</li>
+        <li><strong>What stays on your device:</strong> custom RPC links (they can contain private API keys), the Own RPC only choice, notification choices, the latest check results and a short alert history.</li>
+        <li><strong>Where:</strong> on Cloudflare (Workers and D1 database), which runs api.veynt.app.</li>
+        <li><strong>Emails:</strong> we send account emails (confirm your address, reset your password) through Resend, which receives your email address and the message. No marketing email without your permission.</li>
+        <li><strong>Security:</strong> sign-in attempts are rate-limited, sessions end after 60 days without use, and changing or resetting your password signs out your other devices.</li>
       </ul>
-      <p>The extension sends this data to no Veynt server and has no account system. Removing a wallet in Veynt deletes it; uninstalling the extension deletes everything. (The optional <a href="#pro">Veynt Pro</a> service is different: it stores what you give it on our server, as described below.)</p>
+
+      <h2>What Veynt stores in your browser</h2>
+      <p>The extension and the dashboard keep your sign-in token, a copy of your wallet list and settings, the device-only settings above, and recent results in your browser's storage. Logging out removes the sign-in token; uninstalling the extension or clearing site data removes the rest.</p>
 
       <h2>What Veynt sends, and to whom</h2>
       <p>To do its job, Veynt makes read-only requests to these services:</p>
@@ -134,32 +138,32 @@
       <ul>
         <li>Never asks for, reads or stores private keys, seed phrases or passwords</li>
         <li>Never connects to your wallet or asks you to sign anything, so it cannot move funds</li>
-        <li>No analytics, tracking, cookies or ads, and no accounts in the extension</li>
+        <li>No analytics, tracking cookies or ads</li>
         <li>Never sells, rents or shares personal information, including for advertising</li>
         <li>Never reads the websites you visit</li>
       </ul>
 
       <h2>Chrome permissions, explained</h2>
       <ul>
-        <li><strong>Storage</strong>: to keep your wallets and settings in your browser</li>
+        <li><strong>Storage</strong>: to keep you signed in and keep a copy of your wallets and settings</li>
         <li><strong>Alarms</strong>: to run checks every few minutes</li>
         <li><strong>Notifications</strong>: to show alerts on your desktop</li>
       </ul>
-      <p>Veynt does not request access to your browsing history or to the content of web pages.</p>
+      <p>Veynt does not request access to your browsing history or to the content of web pages. The extension talks to api.veynt.app only to sign you in and to load or save your wallet list and settings.</p>
 
       <h2>Your choices</h2>
-      <p>You can remove any wallet at any time, turn off notifications or stablecoin checks in settings, or uninstall Veynt to erase all of its data. Because we hold no data about you, there is nothing for us to export or delete on our side. If you have a question about your data, email us and we'll answer.</p>
+      <p>You can remove any wallet at any time, turn off notifications, stablecoin checks or email alerts in settings, and delete your account from the dashboard (Settings, Account, Delete account). Deleting removes your email, password hash, wallets, settings, sessions and alert history from our database right away; copies in Cloudflare's and Resend's own logs expire under their retention policies. To get a copy of your data or ask a question, email us and we'll answer. We don't sell or share personal information, as defined by the California Consumer Privacy Act or anywhere else.</p>
 
       <h2>Children</h2>
       <p>Veynt is not directed to children under 13, and we do not knowingly collect information from anyone.</p>
 
       <h2>Changes to this policy</h2>
-      <p>If Veynt changes how it handles data (for example, if Pro becomes a paid service), we will update this page before the change ships and change the date at the top.</p>
+      <p>If Veynt changes how it handles data (for example, if Pro becomes a paid service), we will update this page before the change ships, change the date at the top, and email account holders about significant changes.</p>
 
       <h2 id="pro">Veynt Pro (beta)</h2>
-      <p>Veynt Pro is an optional, separate service that watches positions from our server so alerts work while your browser is closed. It only runs if you sign up at <a href="/pro/">veynt.app/pro</a> and confirm your email.</p>
+      <p>Veynt Pro email alerts are optional. Our server watches your account's wallets so alerts work while your browser is closed. They only run if you confirm your email and switch them on in the dashboard (beta members who signed up before accounts keep their alerts).</p>
       <ul>
-        <li><strong>What we store:</strong> your email address, the public wallet addresses and labels you add, your alert settings, a short history of alerts sent (so you don't get repeats), and recent public price data. Never private keys, seed phrases or signatures.</li>
+        <li><strong>What we store, in addition to your account:</strong> your email alert settings, a short history of alerts sent (so you don't get repeats), and recent public price data. Never private keys, seed phrases or signatures.</li>
         <li><strong>Where:</strong> on Cloudflare (Workers and D1 database), which runs the service.</li>
         <li><strong>Who else receives data:</strong> public blockchain RPC providers receive the addresses you add inside read-only requests, as with the extension. Resend, our email provider, receives your email address and the alert text to deliver messages. If you turn on Morpho, Morpho's public API receives your addresses to find your Morpho markets. DefiLlama receives token addresses only, never your wallet addresses or email.</li>
         <li><strong>What we never do:</strong> sell or share your data for advertising, track you across sites, or send marketing email without your permission. Pro emails are alerts and service messages (confirmation, waitlist, important changes to Pro).</li>
@@ -167,14 +171,13 @@
       </ul>
 
       <h2>The calculator on veynt.app</h2>
-      <p>The <a href="/calculator/">liquidation calculator</a> runs entirely in your browser. When you check an address, your browser sends it in read-only requests to the same public blockchain nodes the extension uses (PublicNode by default, with dRPC, MEV Blocker, 1RPC or the network's own public RPC as backups) to read Aave and Spark data. The position planner fetches ETH and BTC prices from DefiLlama, with no address included.</p>
-      <p>The address you check goes into the page link after a <code>#</code>, so you can share the result. Browsers never send that part of a link to our server, and we don't store addresses. Our host, Cloudflare, processes standard connection data, such as your IP address, to serve the website, like any website host.</p>
+      <p>The <a href="/calculator/">liquidation calculator</a> needs you to be logged in to check a wallet, but the check itself runs in your browser: the address goes in read-only requests to the same public blockchain nodes the extension uses (PublicNode by default, with backups), not to Veynt, and we don't store it. The position planner works without an account and fetches ETH and BTC prices from DefiLlama, with no address included.</p>
+      <p>The address you check goes into the page link after a <code>#</code>, so you can share the result. Browsers never send that part of a link to our server. Our host, Cloudflare, processes standard connection data, such as your IP address, to serve the website, like any website host.</p>
 
       <h2 id="dashboard">The dashboard on veynt.app</h2>
-      <p>The <a href="/app/">web dashboard</a> runs the same checks as the extension, inside your browser tab. There is no account and no Veynt server involved.</p>
+      <p>The <a href="/app/">web dashboard</a> runs the same checks as the extension, inside your browser tab, for your account's wallets.</p>
       <ul>
-        <li><strong>Stored:</strong> your watched wallet addresses, labels, settings, recent results and alert history, in your browser's local storage for veynt.app. Nothing is stored by Veynt. "Clear all data" in the dashboard's settings removes it, as does clearing site data in your browser.</li>
-        <li><strong>Sent:</strong> the same read-only requests the extension makes. Addresses go to the blockchain nodes (RPCs) you use, public ones by default; token contract addresses, never wallet addresses, go to DefiLlama for prices; and only if you turn Morpho on, your addresses go to Morpho's API to find your markets.</li>
+        <li><strong>Sent:</strong> the same read-only requests the extension makes. Addresses go to the blockchain nodes (RPCs) you use, public ones by default; token contract addresses, never wallet addresses, go to DefiLlama for prices; and only if you turn Morpho on, your addresses go to Morpho's API to find your markets. Wallet and setting changes are saved to your account at api.veynt.app.</li>
         <li><strong>Notifications:</strong> if you turn on browser alerts, your browser asks permission and shows them on this device only. They only work while the page is open.</li>
         <li><strong>Links:</strong> links that add wallets (veynt.app/app/#w=…) keep the addresses after the #, which browsers don't send to servers.</li>
       </ul>
@@ -190,5 +193,6 @@
       <span>Veynt shows public data and alerts. It is not financial advice.</span>
     </div>
   </footer>
+  <script type="module">import { updateNav } from '/js/account.js'; updateNav();</script>
 </body>
 </html>

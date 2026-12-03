@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Veynt: Liquidation Alerts for Aave, Spark & Morpho",
   "short_name": "Veynt",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "description": "Health factor and liquidation price alerts for Aave, Spark and Morpho. Read-only: no wallet connection, no keys.",
   "permissions": [
     "storage",

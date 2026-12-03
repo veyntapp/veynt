@@ -35,6 +35,7 @@
           <li><a href="/pro/">Pro</a></li>
           <li class="hide-sm"><a href="/support/">Support</a></li>
           <li class="hide-sm"><a href="/privacy/">Privacy</a></li>
+          <li class="hide-sm"><a href="/login/" data-nav-login>Log in</a></li>
         </ul>
       </nav>
     </div>
@@ -101,5 +102,6 @@
     </div>
   </footer>
   <script type="module" src="/js/pro.js"></script>
+  <script type="module">import { updateNav } from '/js/account.js'; updateNav();</script>
 </body>
 </html>

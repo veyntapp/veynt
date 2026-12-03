@@ -9,6 +9,7 @@ import { aaveStyleMarkets, chainByNumber, SPARK } from '../lib/chains.js';
 import { placeName } from '../lib/format.js';
 import { hfAtPrices, oracleGap, trendPerHour, hoursToLiquidation, driftDays, reserveChanges } from '../lib/predict.js';
 import { parseReserveData } from '../lib/reserves.js';
+import { mergeSettings, sharedSettings, walletsFrom, SHARED_KEYS } from '../lib/account.js';
 
 const word = (n) => BigInt(n).toString(16).padStart(64, '0');
 let passed = 0;
@@ -276,6 +277,27 @@ console.log('predict.js (Pro)');
     assert.equal(p.ltBps, 8000);
     assert.equal(p.active && p.frozen && p.paused, true);
     assert.equal(p.liquidityRate, 3n * 10n ** 25n);
+  });
+}
+
+// Account sync: what goes to the server and what stays on the device
+{
+  test('sharedSettings never includes RPC links, Own RPC only or notifications', () => {
+    const s = sharedSettings({ warnHF: 1.6, rpcOverrides: { base: 'https://key.example' }, ownRpcOnly: true, notifyEnabled: false, morphoEnabled: true });
+    assert.deepEqual(s, { warnHF: 1.6, morphoEnabled: true });
+    for (const k of ['rpcOverrides', 'ownRpcOnly', 'notifyEnabled']) assert.equal(SHARED_KEYS.includes(k), false);
+  });
+  test('mergeSettings keeps device-only settings and applies the account', () => {
+    const local = { warnHF: 1.5, rpcOverrides: { base: 'https://mine' }, ownRpcOnly: true, notifyEnabled: true, chainsEnabled: { base: true, polygon: true } };
+    const m = mergeSettings(local, { warnHF: 1.8, chainsEnabled: { polygon: false }, rpcOverrides: { base: 'https://evil' } });
+    assert.equal(m.warnHF, 1.8);
+    assert.equal(m.rpcOverrides.base, 'https://mine');
+    assert.equal(m.ownRpcOnly, true);
+    assert.deepEqual(m.chainsEnabled, { base: true, polygon: false });
+  });
+  test('walletsFrom maps the account list', () => {
+    assert.deepEqual(walletsFrom({ wallets: [{ address: '0xabc', label: null }] }), [{ address: '0xabc', label: '' }]);
+    assert.deepEqual(walletsFrom(null), []);
   });
 }
 

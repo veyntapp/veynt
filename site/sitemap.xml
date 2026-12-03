@@ -2,6 +2,8 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://veynt.app/</loc><lastmod>2026-12-03</lastmod></url>
   <url><loc>https://veynt.app/app/</loc><lastmod>2026-12-03</lastmod></url>
+  <url><loc>https://veynt.app/signup/</loc><lastmod>2026-12-03</lastmod></url>
+  <url><loc>https://veynt.app/login/</loc><lastmod>2026-12-03</lastmod></url>
   <url><loc>https://veynt.app/calculator/</loc><lastmod>2026-12-03</lastmod></url>
   <url><loc>https://veynt.app/support/</loc><lastmod>2026-12-02</lastmod></url>
   <url><loc>https://veynt.app/pro/</loc><lastmod>2026-12-02</lastmod></url>

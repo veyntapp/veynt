@@ -21,9 +21,26 @@
     </button>
   </header>
 
+  <section id="auth" class="auth" hidden>
+    <h1 id="auth-title">Log in to Veynt</h1>
+    <p class="auth-sub" id="auth-sub">Use your Veynt account. The same wallets show here, on veynt.app and in email alerts.</p>
+    <form id="auth-form" autocomplete="on" novalidate>
+      <label for="auth-email">Email</label>
+      <input id="auth-email" type="email" autocomplete="email" spellcheck="false" />
+      <label for="auth-password">Password</label>
+      <input id="auth-password" type="password" autocomplete="current-password" />
+      <label class="auth-agree" id="auth-agree-row" hidden><input type="checkbox" id="auth-agree" /> <span>I've read the <a href="https://veynt.app/privacy/" target="_blank" rel="noopener">privacy policy</a> and understand Veynt shows information, not financial advice.</span></label>
+      <button type="submit" class="primary" id="auth-submit">Log in</button>
+      <div class="form-msg" id="auth-msg" role="alert"></div>
+    </form>
+    <p class="auth-switch"><span id="auth-switch-text">New to Veynt?</span> <button type="button" class="link-btn" id="auth-switch">Create a free account</button></p>
+    <p class="auth-switch"><a id="auth-forgot" href="https://veynt.app/forgot/" target="_blank" rel="noopener">Forgot password?</a></p>
+    <p class="auth-note">Read-only: Veynt never asks for keys, seed phrases, signatures or a wallet connection.</p>
+  </section>
+
   <div id="rpc-status" class="rpc-status" role="status" aria-live="polite"></div>
 
-  <main>
+  <main id="main">
     <div id="wallets"></div>
 
     <section class="stables" id="stables-section">
@@ -43,7 +60,8 @@
   </main>
 
   <footer>
-    <a class="pro-link" id="pro-link" href="https://veynt.app/pro/" target="_blank" rel="noopener">Get alerts even when Chrome is closed (Pro beta) →</a>
+    <a class="pro-link" id="pro-link" href="https://veynt.app/app/" target="_blank" rel="noopener">Email alerts when Chrome is closed, and the web dashboard →</a>
+    <div class="acct-line" id="acct-line" hidden><span id="acct-email"></span> · <button type="button" class="link-btn" id="logout">Log out</button></div>
     <div class="foot-links">
       <a id="feedback" href="mailto:veyntapp@gmail.com" target="_blank" rel="noopener">Send feedback</a>
       <span aria-hidden="true">·</span>

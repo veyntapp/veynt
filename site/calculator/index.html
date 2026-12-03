@@ -68,6 +68,7 @@
     .privacy-note { color: var(--muted); font-size: 13.5px; margin-top: 12px; }
     .status { margin-top: 14px; font-size: 15px; color: var(--body); min-height: 24px; }
     .status.err { color: var(--danger); }
+    .status.gate { background: rgba(61,220,151,.07); border: 1px solid rgba(61,220,151,.35); border-radius: 10px; padding: 10px 14px; }
 
     #results { display: grid; gap: 16px; margin-top: 20px; }
     .pos { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; }
@@ -158,6 +159,7 @@
           <li><a href="/pro/">Pro</a></li>
           <li class="hide-sm"><a href="/support/">Support</a></li>
           <li class="hide-sm"><a href="/privacy/">Privacy</a></li>
+          <li class="hide-sm"><a href="/login/" data-nav-login>Log in</a></li>
         </ul>
       </nav>
     </div>
@@ -236,7 +238,8 @@
         <p>In Aave's E-Mode, related assets like ETH and staked ETH get a higher liquidation threshold. This calculator reads Aave's own figures for your position, so E-Mode is accounted for.</p>
         <h3>Questions</h3>
         <p><strong>Does it need my wallet?</strong> No. It only needs a public address and reads public blockchain data. It cannot move funds.</p>
-        <p><strong>Is my address stored?</strong> No. Veynt has no server for this page. Your address goes from your browser to public blockchain nodes (PublicNode by default) and stays in your browser.</p>
+        <p><strong>Do I need an account?</strong> Yes, checking a wallet needs a free Veynt account (email and password). The position planner on this page works without one.</p>
+        <p><strong>Is my address stored?</strong> Not when you check it here. Your address goes from your browser to public blockchain nodes (PublicNode by default) and stays in your browser.</p>
         <p><strong>Which markets are covered?</strong> Aave V3 core markets on Ethereum, Arbitrum, Base, Optimism and Polygon, plus Spark (SparkLend) on Ethereum. The Veynt extension also covers Morpho.</p>
       </section>
     </div>

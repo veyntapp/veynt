@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0f14">
+  <meta name="robots" content="index, follow">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon32.png">
+  <link rel="apple-touch-icon" href="/assets/icon128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="/pro/pro.css">
+  <link rel="stylesheet" href="/css/auth.css">
+  <title>Log in — Veynt</title>
+  <link rel="canonical" href="https://veynt.app/login/">
+</head>
+<body data-page="login">
+  <header>
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Veynt home">
+        <svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" rx="22" fill="#121821"/>
+          <path d="M37 19.1 A17 17 0 0 0 37 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <path d="M63 19.1 A17 17 0 0 1 63 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <circle cx="50" cy="30" r="7" fill="#3ddc97"/>
+          <path d="M22 50 L50 86 L78 50" fill="none" stroke="#3ddc97" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>VEYNT</span>
+      </a>
+      <nav aria-label="Main">
+        <ul>
+          <li class="hide-sm"><a href="/">Home</a></li>
+          <li><a href="/app/">Dashboard</a></li>
+          <li><a href="/calculator/">Calculator</a></li>
+          <li><a href="/pro/">Pro</a></li>
+          <li class="hide-sm"><a href="/support/">Support</a></li>
+          <li class="hide-sm"><a href="/login/" data-nav-login>Log in</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="auth">
+      <h1>Log in</h1>
+      <p class="lede">Welcome back. Your wallets and settings are waiting.</p>
+      <div class="card">
+        <div class="banner ok" id="notice" role="status" hidden></div>
+        <form class="form" id="auth-form" novalidate>
+          <label for="email">Email</label>
+          <input type="email" id="email" autocomplete="email" required>
+          <label for="password">Password</label>
+          <div class="pw">
+            <input type="password" id="password" autocomplete="current-password" minlength="8" maxlength="200" required>
+            <button type="button" class="pw-toggle" data-for="password" aria-label="Show password">Show</button>
+          </div>
+          <p class="aux"><a href="/forgot/" id="forgot-link">Forgot password?</a></p>
+          <button class="btn btn-primary" type="submit" id="submit">Log in</button>
+          <p class="msg" id="msg" role="alert"></p>
+        </form>
+      </div>
+      <p class="switch">New to Veynt? <a href="/signup/" id="switch-link">Create a free account</a></p>
+      <p class="note center">Read-only: Veynt never asks for keys, seed phrases, signatures or a wallet connection.</p>
+    </div>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Veynt · Not financial advice.</span>
+      <div class="links">
+        <a href="/">Home</a>
+        <a href="/app/">Dashboard</a>
+        <a href="/support/">Support</a>
+        <a href="/privacy/">Privacy</a>
+      </div>
+    </div>
+  </footer>
+  <script type="module" src="/js/auth.js"></script>
+</body>
+</html>

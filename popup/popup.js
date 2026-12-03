@@ -1,9 +1,10 @@
-import { getAll, save, MAX_WALLETS } from '../lib/store.js';
+import { getAll, MAX_WALLETS } from '../lib/store.js';
 import { isAddress } from '../lib/aave.js';
 import { CHAINS } from '../lib/chains.js';
 import { shortAddr, usd, hfText, ago } from '../lib/format.js';
 import { hfAfterMove, toReachTarget } from '../lib/risk.js';
 import { hfLevel } from '../lib/alerts.js';
+import { apiCall, applyAccount, authenticate, signOut } from '../lib/account.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -21,6 +22,7 @@ function el(tag, attrs = {}, ...children) {
 }
 
 let state = null;
+let lastEmail = ''; // the account that was signed in, to pre-fill the log-in form after a sign-out
 // UI state kept across re-renders: which panels are open, slider and target values
 const openPanels = new Set();
 const moveByKey = {};
@@ -35,8 +37,77 @@ const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(
 async function load() {
   state = await getAll();
   state.rpcCollapsed = (await chrome.storage.local.get('uiRpcCollapsed')).uiRpcCollapsed !== false; // collapsed by default
+  const signedIn = !!state.session?.token;
+  $('auth').hidden = signedIn;
+  for (const id of ['main', 'rpc-status', 'refresh', 'settings']) $(id).hidden = !signedIn;
+  $('acct-line').hidden = !signedIn;
+  if (!signedIn) {
+    $('updated').textContent = 'Not signed in';
+    // Signed out after being signed in (logout, password changed elsewhere): offer log in with the email filled in
+    if (lastEmail) {
+      setAuthMode('login');
+      if (!$('auth-email').value) $('auth-email').value = lastEmail;
+      lastEmail = '';
+    }
+    return;
+  }
+  lastEmail = state.session.email;
+  $('acct-email').textContent = state.session.email;
   render();
 }
+
+// ---------- Log in / sign up ----------
+
+let authMode = 'login';
+function setAuthMode(mode) {
+  authMode = mode;
+  const signup = mode === 'signup';
+  $('auth-title').textContent = signup ? 'Create your Veynt account' : 'Log in to Veynt';
+  $('auth-sub').textContent = signup
+    ? 'Free. Watch up to 5 wallets here and on veynt.app, and turn on 24/7 email alerts.'
+    : 'Use your Veynt account. The same wallets show here, on veynt.app and in email alerts.';
+  $('auth-submit').textContent = signup ? 'Create account' : 'Log in';
+  $('auth-switch-text').textContent = signup ? 'Already have an account?' : 'New to Veynt?';
+  $('auth-switch').textContent = signup ? 'Log in' : 'Create a free account';
+  $('auth-agree-row').hidden = !signup;
+  $('auth-password').autocomplete = signup ? 'new-password' : 'current-password';
+  $('auth-msg').textContent = '';
+}
+
+function authMsg(text, isErr = true) {
+  $('auth-msg').textContent = text;
+  $('auth-msg').className = `form-msg${isErr ? ' err' : ''}`;
+}
+
+$('auth-switch').addEventListener('click', () => setAuthMode(authMode === 'login' ? 'signup' : 'login'));
+$('auth-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = $('auth-email').value.trim();
+  const password = $('auth-password').value;
+  if (!email || !password) return authMsg('Enter your email and password.');
+  if (authMode === 'signup' && password.length < 8) return authMsg('Use at least 8 characters for your password.');
+  if (authMode === 'signup' && !$('auth-agree').checked) return authMsg('Please tick the box to continue.');
+  $('auth-submit').disabled = true;
+  authMsg(authMode === 'signup' ? 'Creating your account…' : 'Logging in…', false);
+  try {
+    await authenticate(authMode, email, password);
+  } catch (err) {
+    authMsg(err.code === 'no_password' ? "This email gets Veynt Pro alerts but has no password yet. Use 'Forgot password?' below to set one." : err.message);
+    return;
+  } finally {
+    $('auth-submit').disabled = false;
+  }
+  $('auth-password').value = '';
+  authMsg('', false);
+  await load();
+  refresh();
+});
+$('logout').addEventListener('click', async () => {
+  await signOut();
+  await chrome.runtime.sendMessage({ type: 'refresh' }); // clears the badge and stops checks
+  setAuthMode('login');
+  load();
+});
 
 function render() {
   const { wallets, results, settings } = state;
@@ -76,14 +147,17 @@ function render() {
   }
   if (!results?.prices?.length && !results?.pricesError) chips.append(el('span', { class: 'note', text: 'Waiting for first check…' }));
 
-  // Pro signup link carries the watched addresses after # (never sent to a server by the browser)
-  $('pro-link').href = `https://veynt.app/pro/${wallets.length ? `#w=${wallets.map((w) => w.address).join(',')}` : ''}`;
+  // Couldn't reach Veynt on the last sync: say so, the saved list keeps being checked
+  const sync = document.getElementById('sync-note');
+  if (state.syncError && !sync) {
+    $('rpc-status').before(el('div', { class: 'sync-note', id: 'sync-note', text: "Couldn't reach Veynt to sync your account. Still checking your saved wallets." }));
+  } else if (!state.syncError && sync) sync.remove();
 
   // Form state
   const full = wallets.length >= MAX_WALLETS;
   $('addr').disabled = full;
   $('label').disabled = full;
-  if (full) setMsg(`Free version watches up to ${MAX_WALLETS} wallets.`);
+  if (full) setMsg(`Your account watches up to ${MAX_WALLETS} wallets.`);
 }
 
 const LOCK = () => {
@@ -407,8 +481,13 @@ async function addWallet(e) {
   const label = $('label').value.trim();
   if (!isAddress(address)) return setMsg('That doesn’t look like a wallet address (0x + 40 characters).', true);
   if (state.wallets.some((w) => w.address.toLowerCase() === address.toLowerCase())) return setMsg('Already watching that wallet.', true);
-  if (state.wallets.length >= MAX_WALLETS) return setMsg(`Free version watches up to ${MAX_WALLETS} wallets.`, true);
-  await save({ wallets: [...state.wallets, { address, label }] });
+  if (state.wallets.length >= MAX_WALLETS) return setMsg(`Your account watches up to ${MAX_WALLETS} wallets.`, true);
+  setMsg('Saving to your account…');
+  try {
+    await saveWallets([...state.wallets, { address, label }]);
+  } catch (err) {
+    return setMsg(err.message, true);
+  }
   $('addr').value = '';
   $('label').value = '';
   setMsg('Added. Checking positions…');
@@ -416,8 +495,18 @@ async function addWallet(e) {
   setMsg('');
 }
 
+/** Wallet changes go to the account first, so the web dashboard and email alerts see them too. */
+async function saveWallets(wallets) {
+  const account = await apiCall('/api/account', { method: 'PUT', body: { wallets } });
+  await applyAccount(account);
+}
+
 async function removeWallet(address) {
-  await save({ wallets: state.wallets.filter((w) => w.address.toLowerCase() !== address.toLowerCase()) });
+  try {
+    await saveWallets(state.wallets.filter((w) => w.address.toLowerCase() !== address.toLowerCase()));
+  } catch (err) {
+    return setMsg(err.message, true);
+  }
   refresh();
 }
 

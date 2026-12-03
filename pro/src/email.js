@@ -126,3 +126,30 @@ export function testEmail(links) {
     links,
   );
 }
+
+export function accountVerifyEmail(verifyUrl) {
+  return {
+    subject: 'Confirm your Veynt account',
+    html: layout({
+      heading: 'Confirm your email',
+      intro: 'Welcome to Veynt. Confirm this address so we can send you alerts and help you if you forget your password. The link works for 24 hours.',
+      bodyHtml: `${button(verifyUrl, 'Confirm email')}<p style="color:#6b7684;font-size:13px;margin:16px 0 0">Didn't create a Veynt account? Ignore this email and nothing happens.</p>`,
+      footerHtml: 'Veynt · veynt.app',
+    }),
+    text: `Confirm your Veynt account: ${verifyUrl}\n\nThe link works for 24 hours. Didn't sign up? Ignore this email.`,
+  };
+}
+
+export function resetPasswordEmail(resetUrl, firstPassword = false) {
+  const what = firstPassword ? 'set a password for' : 'reset the password of';
+  return {
+    subject: firstPassword ? 'Set your Veynt password' : 'Reset your Veynt password',
+    html: layout({
+      heading: firstPassword ? 'Set your password' : 'Reset your password',
+      intro: `Someone asked to ${what} the Veynt account for this email. The link works for 1 hour.`,
+      bodyHtml: `${button(resetUrl, firstPassword ? 'Set password' : 'Choose a new password')}<p style="color:#6b7684;font-size:13px;margin:16px 0 0">Didn't ask for this? Ignore this email; your password stays the same.</p>`,
+      footerHtml: 'Veynt · veynt.app',
+    }),
+    text: `${firstPassword ? 'Set' : 'Reset'} your Veynt password: ${resetUrl}\n\nThe link works for 1 hour. Didn't ask for this? Ignore this email.`,
+  };
+}

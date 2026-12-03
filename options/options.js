@@ -1,6 +1,7 @@
 import { getAll, save, DEFAULT_SETTINGS } from '../lib/store.js';
 import { CHAINS } from '../lib/chains.js';
 import { isAllowedRpcUrl } from '../lib/rpc.js';
+import { apiCall, applyAccount, sharedSettings, signOut } from '../lib/account.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -113,7 +114,12 @@ function read() {
 }
 
 async function persist(settings) {
-  await save({ settings });
+  // Shared settings go to the account first (so the web dashboard matches); RPC links and notifications stay here
+  const { session } = await chrome.storage.local.get('session');
+  if (!session?.token) throw new Error('Log in first: click the Veynt icon in your toolbar.');
+  await applyAccount(await apiCall('/api/account', { method: 'PUT', body: { appSettings: sharedSettings(settings) } }));
+  const { settings: merged } = await chrome.storage.local.get('settings');
+  await save({ settings: { ...merged, notifyEnabled: settings.notifyEnabled, rpcOverrides: settings.rpcOverrides, ownRpcOnly: settings.ownRpcOnly } });
   await chrome.runtime.sendMessage({ type: 'reschedule' });
   chrome.runtime.sendMessage({ type: 'refresh', discover: true });
 }
@@ -135,9 +141,36 @@ $('test').addEventListener('click', async () => {
 
 $('reset').addEventListener('click', async () => {
   fill(DEFAULT_SETTINGS);
-  await persist(DEFAULT_SETTINGS);
-  msg('Reset to defaults.', 'ok');
+  try {
+    await persist(DEFAULT_SETTINGS);
+    msg('Reset to defaults.', 'ok');
+  } catch (err) {
+    msg(err.message, 'err');
+  }
 });
+
+async function showAccount() {
+  const { session, accountInfo } = await chrome.storage.local.get(['session', 'accountInfo']);
+  const signedIn = !!session?.token;
+  $('acct-signed-in').hidden = !signedIn;
+  $('acct-actions').hidden = !signedIn;
+  $('acct-signed-out').hidden = signedIn;
+  $('acct-email').textContent = session?.email || '';
+  $('acct-verified').textContent = accountInfo && !accountInfo.emailVerified ? '· email not confirmed yet' : '';
+  for (const el of $('form').querySelectorAll('input, select, button')) el.disabled = !signedIn;
+}
+$('logout').addEventListener('click', async () => {
+  await signOut();
+  await chrome.runtime.sendMessage({ type: 'refresh' });
+  showAccount();
+  msg('Logged out. Veynt has stopped checking until you log in again.', 'ok');
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local') return;
+  if (changes.session || changes.accountInfo) showAccount();
+  if (changes.settings && !document.activeElement?.closest('#form')) getAll().then(({ settings }) => fill(settings));
+});
+showAccount();
 
 $('ownRpcOnly').addEventListener('change', syncOwnMode);
 $('ext-origin').textContent = `chrome-extension://${chrome.runtime.id}`;

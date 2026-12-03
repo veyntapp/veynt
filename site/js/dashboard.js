@@ -1,7 +1,7 @@
-// Veynt web dashboard: the extension's checks, running in a web page.
-// Same code as the extension (js/veynt/*, synced from the extension's lib/). No server, no account:
-// wallets and settings live in this browser's localStorage, and addresses go only to blockchain RPCs
-// (plus Morpho's API if the user turns Morpho on), never to Veynt.
+// Veynt web dashboard: the extension's checks, running in a web page, for a signed-in Veynt account.
+// Same code as the extension (js/veynt/*, synced from the extension's lib/). Positions are read from the browser:
+// addresses go to blockchain RPCs (plus Morpho's API if Morpho is on). The wallet list and shared settings are saved
+// to the account at api.veynt.app so they match the extension; RPC links and results stay in this browser.
 
 import { runChecks } from './veynt/check.js';
 import { DEFAULT_SETTINGS, MAX_WALLETS } from './veynt/store.js';
@@ -11,9 +11,14 @@ import { isAllowedRpcUrl, hostOf } from './veynt/rpc.js';
 import { shortAddr, usd, hfText, ago, placeName } from './veynt/format.js';
 import { hfAfterMove, toReachTarget } from './veynt/risk.js';
 import { hfLevel } from './veynt/alerts.js';
+import { api, requireAccount, logout, clearSession } from './account.js';
 
-const KEY = 'veynt.dashboard.v1';
+const OLD_KEY = 'veynt.dashboard.v1'; // before accounts: everything lived in this browser
+let KEY = 'veynt.dash';
 const MAX_EVENTS = 30;
+// Saved to the account (shared with the extension). Everything else is per device.
+const SHARED = ['warnHF', 'dangerHF', 'intervalMin', 'depegEnabled', 'depegPct', 'rateAlertsEnabled', 'rateMaxPct', 'rateJumpPts', 'chainsEnabled', 'sparkEnabled', 'morphoEnabled'];
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 // Browser notifications need a permission prompt, so they start off on the web
 const WEB_DEFAULTS = { ...DEFAULT_SETTINGS, notifyEnabled: false };
 
@@ -43,17 +48,17 @@ const PROTOCOL_LINK = { 'Aave V3': 'Open in Aave ↗', Spark: 'Open in Spark ↗
 
 // ---------- State (localStorage, with an in-memory fallback when storage is blocked) ----------
 
-function loadState() {
+function loadState(acct = account) {
   let raw = {};
   try {
     raw = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
   } catch {
     raw = {};
   }
-  const s = raw.settings || {};
+  const s = { ...(raw.settings || {}), ...(acct?.appSettings || {}) };
   return {
     settings: { ...WEB_DEFAULTS, ...s, chainsEnabled: { ...WEB_DEFAULTS.chainsEnabled, ...(s.chainsEnabled || {}) }, rpcOverrides: { ...(s.rpcOverrides || {}) } },
-    wallets: Array.isArray(raw.wallets) ? raw.wallets.filter((w) => isAddress(w?.address)) : [],
+    wallets: (acct?.wallets || []).filter((w) => isAddress(w?.address)),
     results: raw.results || null,
     alertLog: raw.alertLog || {},
     rateHistory: raw.rateHistory || {},
@@ -63,26 +68,53 @@ function loadState() {
   };
 }
 
+let account = null; // the signed-in account, from api.veynt.app
 let state = loadState();
 let storageOk = true;
 
 function persist() {
-  const { settings, wallets, results, alertLog, rateHistory, reserveCache, morphoCache, events } = state;
+  const { settings, results, alertLog, rateHistory, reserveCache, morphoCache, events } = state;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ settings, wallets, results, alertLog, rateHistory, reserveCache, morphoCache, events }));
+    localStorage.setItem(KEY, JSON.stringify({ settings, results, alertLog, rateHistory, reserveCache, morphoCache, events }));
     storageOk = true;
   } catch {
     // Storage full or blocked: drop the bulky caches and try once more, then carry on in memory
     try {
-      localStorage.setItem(KEY, JSON.stringify({ settings, wallets, results, alertLog, rateHistory, events }));
+      localStorage.setItem(KEY, JSON.stringify({ settings, results, alertLog, rateHistory, events }));
     } catch {
       storageOk = false;
     }
   }
 }
 
+/** Save the wallet list to the account; the server's answer becomes the truth. */
+async function syncWallets() {
+  try {
+    account = await api('/api/account', { method: 'PUT', body: { wallets: state.wallets.map(({ address, label }) => ({ address, label })) } });
+    state.wallets = account.wallets;
+    return true;
+  } catch (e) {
+    if (e.status === 401) return location.replace('/login/?next=/app/');
+    setMsg(`Couldn't save to your account: ${e.message}`, true);
+    await refreshAccount();
+    return false;
+  }
+}
+
+/** Pick up changes made elsewhere (the extension, another browser). Keeps the cached list if Veynt can't be reached. */
+async function refreshAccount() {
+  try {
+    account = await api('/api/account');
+    state.wallets = account.wallets;
+    state.settings = { ...state.settings, ...account.appSettings, chainsEnabled: { ...state.settings.chainsEnabled, ...account.appSettings.chainsEnabled } };
+  } catch (e) {
+    if (e.status === 401) location.replace('/login/?next=/app/');
+  }
+}
+
 // Another tab changed the dashboard: pick up its wallets, settings and results
 window.addEventListener('storage', (e) => {
+  if (e.key === 'veynt.session' && !e.newValue) return location.replace('/login/'); // logged out in another tab
   if (e.key !== KEY) return;
   state = loadState();
   render();
@@ -112,6 +144,8 @@ async function doCheck(discover) {
   $('refresh').disabled = true;
   renderUpdated();
   try {
+    await refreshAccount();
+    render();
     const out = await runChecks({
       settings: state.settings,
       wallets: state.wallets,
@@ -200,7 +234,8 @@ function render() {
   renderAlerts();
   renderRpc();
   renderForm();
-  $('pro-link').href = `/pro/${state.wallets.length ? `#w=${state.wallets.map((w) => w.address).join(',')}` : ''}`;
+  renderEmailAlerts();
+  $('account-email').textContent = account?.email || '';
 }
 
 function allPositions() {
@@ -568,8 +603,8 @@ function renderForm() {
   $('addr').disabled = full;
   $('label').disabled = full;
   $('add-form').querySelector('button').disabled = full;
-  if (full) setMsg(`The dashboard watches up to ${MAX_WALLETS} wallets.`);
-  else if (!storageOk) setMsg("This browser isn't saving data for veynt.app, so your wallets will be gone when you close the page.", true);
+  if (full) setMsg(`Your account watches up to ${MAX_WALLETS} wallets.`);
+  else if (!storageOk) setMsg("This browser isn't saving data for veynt.app, so you'll need to log in again next time.", true);
 }
 
 setInterval(renderUpdated, 30_000);
@@ -590,7 +625,6 @@ function addWallets(list) {
     state.wallets.push({ address, label: label.slice(0, 24) });
     added++;
   }
-  if (added) persist();
   return added;
 }
 
@@ -600,10 +634,13 @@ $('add-form').addEventListener('submit', async (e) => {
   const label = $('label').value.trim();
   if (!isAddress(address)) return setMsg('That doesn’t look like a wallet address (0x + 40 characters).', true);
   if (state.wallets.some((w) => w.address.toLowerCase() === address.toLowerCase())) return setMsg('Already watching that wallet.', true);
-  if (state.wallets.length >= MAX_WALLETS) return setMsg(`The dashboard watches up to ${MAX_WALLETS} wallets.`, true);
+  if (state.wallets.length >= MAX_WALLETS) return setMsg(`Your account watches up to ${MAX_WALLETS} wallets.`, true);
   addWallets([{ address, label }]);
   $('addr').value = '';
   $('label').value = '';
+  setMsg('Saving…');
+  render();
+  if (!(await syncWallets())) return render();
   setMsg('Added. Checking positions…');
   render();
   await check({ discover: true });
@@ -618,6 +655,7 @@ function removeWallet(address) {
   persist();
   setMsg('');
   render();
+  syncWallets().then(render);
   schedule();
 }
 
@@ -625,9 +663,11 @@ function saveLabel(address, value) {
   if (editing !== address) return;
   editing = null;
   const w = state.wallets.find((x) => x.address === address);
-  if (w) w.label = value.trim().slice(0, 24);
-  persist();
+  const label = value.trim().slice(0, 24);
+  const changed = w && w.label !== label;
+  if (w) w.label = label;
   render();
+  if (changed) syncWallets().then(render);
 }
 
 async function copy(text, btn, done) {
@@ -734,6 +774,7 @@ function readSettings() {
 
 function openSettings() {
   fill(state.settings);
+  fillAccount();
   if (!dlg.open) dlg.showModal();
 }
 
@@ -749,7 +790,16 @@ $('settings-form').addEventListener('submit', async (e) => {
     return settingsMsg(err.message, 'err');
   }
   if (next.notifyEnabled && !notifyOn()) next.notifyEnabled = await enableNotifications();
-  state.settings = next;
+  $('save-settings').disabled = true;
+  try {
+    account = await api('/api/account', { method: 'PUT', body: { appSettings: pick(next, SHARED) } });
+  } catch (err) {
+    if (err.status === 401) return location.replace('/login/?next=/app/');
+    return settingsMsg(`Couldn't save: ${err.message}`, 'err');
+  } finally {
+    $('save-settings').disabled = false;
+  }
+  state.settings = { ...next, ...account.appSettings };
   persist();
   dlg.close();
   render();
@@ -759,30 +809,139 @@ $('reset').addEventListener('click', () => {
   fill(WEB_DEFAULTS);
   settingsMsg('Defaults filled in. Press Save to use them.');
 });
-$('export').addEventListener('click', async (e) => {
-  if (!state.wallets.length) return settingsMsg('No wallets to copy yet.', 'err');
-  const link = `${location.origin}/app/#w=${state.wallets.map((w) => w.address).join(',')}`;
-  if (await copy(link, e.target, 'Copied')) settingsMsg('Link copied. Open it in another browser to add these wallets there.', 'ok');
+
+// ---------- Account ----------
+
+function acctMsg(text, kind = '') {
+  const m = $('acct-msg');
+  m.textContent = text;
+  m.className = `msg ${kind}`;
+}
+
+function fillAccount() {
+  $('acct-email').textContent = account?.email || '';
+  $('acct-verified').textContent = account?.emailVerified ? 'Confirmed' : 'Not confirmed yet';
+  $('acct-verified').className = account?.emailVerified ? 'lvl-ok' : 'lvl-warning';
+  $('acct-resend').hidden = !!account?.emailVerified;
+  for (const id of ['pw-current', 'pw-new', 'del-password']) $(id).value = '';
+  acctMsg('');
+}
+
+$('acct-resend').addEventListener('click', async () => {
+  try {
+    await api('/api/account/verify', { method: 'POST' });
+    acctMsg(`Sent. Check ${account.email} (and spam).`, 'ok');
+  } catch (err) {
+    acctMsg(err.message, 'err');
+  }
+});
+$('pw-save').addEventListener('click', async () => {
+  try {
+    await api('/api/account/password', { method: 'POST', body: { current: $('pw-current').value, password: $('pw-new').value } });
+    fillAccount();
+    acctMsg('Password changed. Other devices have been signed out.', 'ok');
+  } catch (err) {
+    acctMsg(err.message, 'err');
+  }
+});
+$('logout').addEventListener('click', () => logout('/login/'));
+$('top-logout').addEventListener('click', () => logout('/login/'));
+$('acct-delete').addEventListener('click', async () => {
+  const password = $('del-password').value;
+  if (!password) return acctMsg('Enter your password to delete your account.', 'err');
+  if (!confirm('Delete your Veynt account, saved wallets, settings and email alerts? This cannot be undone.')) return;
+  try {
+    await api('/api/account', { method: 'DELETE', body: { password } });
+  } catch (err) {
+    return acctMsg(err.message, 'err');
+  }
+  try {
+    localStorage.removeItem(KEY);
+  } catch { /* nothing saved */ }
+  clearSession();
+  location.replace('/?deleted=1');
 });
 $('wipe').addEventListener('click', () => {
-  if (!confirm('Remove all wallets, settings and history Veynt saved in this browser?')) return;
+  if (!confirm('Clear the results, history and RPC settings saved in this browser? Your account and wallets stay.')) return;
   try {
     localStorage.removeItem(KEY);
   } catch { /* nothing saved */ }
   state = loadState();
   dlg.close();
   render();
-  schedule();
+  check();
 });
+
+// ---------- Email alerts (Veynt Pro) ----------
+
+function renderEmailAlerts() {
+  const box = $('email-alerts');
+  if (!account) return box.replaceChildren();
+  const pro = account.pro;
+  const btn = (text, onclick, cls = 'btn') => el('button', { type: 'button', class: cls, text, onclick });
+  const setPro = (enabled) => async (e) => {
+    e.target.disabled = true;
+    try {
+      account = await api('/api/account', { method: 'PUT', body: { pro: { enabled } } });
+    } catch (err) {
+      e.target.disabled = false;
+      return box.querySelector('.pro-msg').replaceChildren(err.message);
+    }
+    render();
+  };
+  const parts = [];
+  if (!account.emailVerified) {
+    parts.push(
+      el('p', { text: `Veynt checks your wallets every 5 minutes and emails you, even when this tab is closed. First, confirm ${account.email}.` }),
+      btn('Resend confirmation email', async (e) => {
+        try {
+          await api('/api/account/verify', { method: 'POST' });
+          e.target.textContent = 'Sent. Check your inbox';
+        } catch (err) {
+          box.querySelector('.pro-msg').replaceChildren(err.message);
+        }
+      }),
+    );
+  } else if (pro.status === 'active') {
+    parts.push(
+      el('p', {}, el('strong', { class: 'lvl-ok', text: 'On. ' }), `Veynt emails ${account.email} about these wallets 24/7, with time-to-liquidation and risk-change warnings.`),
+      el('div', { class: 'row-btns' },
+        btn('Send test email', async (e) => {
+          try {
+            await api('/api/account/test-email', { method: 'POST' });
+            e.target.textContent = 'Sent';
+          } catch (err) {
+            box.querySelector('.pro-msg').replaceChildren(err.message);
+          }
+        }),
+        el('a', { class: 'btn', href: pro.manageUrl, text: 'Alert settings' }),
+        btn('Turn off', setPro(false)),
+      ),
+    );
+  } else if (pro.status === 'waitlist') {
+    parts.push(
+      el('p', { text: `The free beta is full. You're #${pro.waitlistPosition} on the waitlist; we'll email you when a spot opens.` }),
+      btn('Leave the waitlist', setPro(false)),
+    );
+  } else {
+    parts.push(
+      el('p', { text: pro.status === 'paused' ? 'Paused from an email link. Turn them back on anytime.' : 'Get emailed 24/7, even when this tab and your browser are closed, with time-to-liquidation and risk-change warnings. Free during the beta.' }),
+      btn('Turn on email alerts', setPro(true), 'btn btn-primary'),
+    );
+  }
+  box.replaceChildren(...parts, el('p', { class: 'pro-msg err-text' }));
+}
 
 // ---------- Start ----------
 
-/** veynt.app/app/#w=0x…,0x… adds those wallets (from the extension, Pro, or a copied link). The hash never reaches a server. */
+/** veynt.app/app/#w=0x…,0x… adds those wallets (from the extension or a copied link). The hash never reaches a server. */
 function importFromHash() {
   const h = new URLSearchParams(location.hash.slice(1));
-  if (location.hash === '#settings') {
+  if (location.hash === '#settings' || location.hash === '#account') {
+    const which = location.hash;
     history.replaceState(null, '', location.pathname);
     openSettings();
+    if (which === '#account') $('account-section').scrollIntoView();
     return 0;
   }
   const w = h.get('w');
@@ -795,14 +954,64 @@ function importFromHash() {
   return added;
 }
 
-window.addEventListener('hashchange', () => {
-  if (importFromHash()) { render(); check({ discover: true }); }
+window.addEventListener('hashchange', async () => {
+  if (importFromHash()) {
+    render();
+    await syncWallets();
+    render();
+    check({ discover: true });
+  }
 });
 
-const imported = importFromHash();
-render();
-if (state.wallets.length || state.settings.depegEnabled) {
-  const ms = Math.max(1, Number(state.settings.intervalMin) || 5) * 60_000;
-  if (imported || !state.results || Date.now() - state.results.updatedAt >= Math.min(ms, 60_000)) check({ discover: !!imported });
-  else schedule();
+/** Wallets saved in this browser before accounts existed move into the account once, then the old copy is removed. */
+async function importOldDashboard() {
+  let old = null;
+  try {
+    old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');
+  } catch {
+    old = null;
+  }
+  if (!old) return 0;
+  let added = 0;
+  if (Array.isArray(old.wallets) && old.wallets.length) {
+    added = addWallets(old.wallets.map((w) => ({ address: w.address, label: w.label || '' })));
+    if (added && !(await syncWallets())) return 0; // keep the old copy and try again next time
+  }
+  try {
+    localStorage.removeItem(OLD_KEY);
+  } catch { /* nothing saved */ }
+  return added;
 }
+
+function banner(text) {
+  $('banner').prepend(el('div', { class: 'banner ok', role: 'status', text }));
+}
+
+async function start() {
+  $('updated').textContent = 'Loading your account…';
+  try {
+    account = await requireAccount();
+  } catch (e) {
+    $('updated').textContent = e.message;
+    $('wallets').replaceChildren(el('div', { class: 'empty' }, el('h2', { text: "Can't reach Veynt" }), el('p', { text: e.message }), el('button', { type: 'button', class: 'btn btn-primary empty-cta', text: 'Try again', onclick: () => location.reload() })));
+    return;
+  }
+  KEY = `veynt.dash.${account.email}`;
+  state = loadState(account);
+  const q = new URLSearchParams(location.search);
+  const fromOld = await importOldDashboard();
+  const imported = importFromHash();
+  if (imported) await syncWallets();
+  render();
+  if (q.get('verified')) banner(`Email confirmed. You can turn on email alerts now.`);
+  if (q.get('reset')) banner('Password saved. You are logged in.');
+  if (fromOld) banner(`Moved ${fromOld} wallet${fromOld > 1 ? 's' : ''} saved in this browser into your account.`);
+  if (q.toString()) history.replaceState(null, '', location.pathname + location.hash);
+  if (state.wallets.length || state.settings.depegEnabled) {
+    const ms = Math.max(1, Number(state.settings.intervalMin) || 5) * 60_000;
+    if (imported || fromOld || !state.results || Date.now() - state.results.updatedAt >= Math.min(ms, 60_000)) check({ discover: !!(imported || fromOld) });
+    else schedule();
+  }
+}
+
+start();

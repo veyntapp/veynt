@@ -12,10 +12,19 @@
       <img src="../icons/icon48.png" alt="" />
       <div>
         <h1>Veynt settings</h1>
-        <p class="muted">Everything here stays in this browser.</p>
+        <p class="muted">Alert levels, chains and protocols are saved to your Veynt account. RPC links and notifications stay in this browser.</p>
       </div>
     </header>
 
+    <section class="account" id="account">
+      <h2>Account</h2>
+      <p id="acct-signed-in"><strong id="acct-email"></strong> <span class="muted" id="acct-verified"></span></p>
+      <p class="muted" id="acct-signed-out" hidden>You're not signed in. Click the Veynt icon in your toolbar to log in.</p>
+      <div class="acct-actions" id="acct-actions">
+        <a class="btn-like" href="https://veynt.app/app/#account" target="_blank" rel="noopener">Password, email alerts &amp; delete account</a>
+        <button type="button" id="logout">Log out</button>
+      </div>
+    </section>
     <form id="form">
       <section>
         <h2>Health factor alerts</h2>
@@ -38,7 +47,7 @@
           </label>
         </div>
         <label class="check"><input type="checkbox" id="notifyEnabled" /> Show desktop notifications</label>
-        <p class="muted sub-help" style="margin-left:0">Chrome only runs Veynt while it's open. For email alerts 24/7, try <a href="https://veynt.app/pro/" target="_blank" rel="noopener">Veynt Pro</a> (free beta).</p>
+        <p class="muted sub-help" style="margin-left:0">Chrome only runs Veynt while it's open. For email alerts 24/7, turn them on in the <a href="https://veynt.app/app/" target="_blank" rel="noopener">web dashboard</a> (free beta).</p>
       </section>
 
       <section>

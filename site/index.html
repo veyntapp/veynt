@@ -163,6 +163,7 @@
           <li><a href="/pro/">Pro</a></li>
           <li class="hide-sm"><a href="/support/">Support</a></li>
           <li class="hide-sm"><a href="/privacy/">Privacy</a></li>
+          <li class="hide-sm"><a href="/login/" data-nav-login>Log in</a></li>
         </ul>
       </nav>
     </div>
@@ -204,8 +205,8 @@
         </div>
         <ol class="steps">
           <li>
-            <h3>Paste a wallet address</h3>
-            <p>Add up to 5 public addresses. Veynt never connects to your wallet or asks you to sign anything.</p>
+            <h3>Sign up and paste a wallet address</h3>
+            <p>Create a free account, then add up to 5 public addresses. Veynt never connects to your wallet or asks you to sign anything.</p>
           </li>
           <li>
             <h3>Veynt checks every 5 minutes</h3>
@@ -274,13 +275,13 @@
             <ul>
               <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" stroke="#ff5c63" stroke-width="2.4" stroke-linecap="round"/></svg><span><strong>Private keys or seed phrases.</strong> Ever. If something claiming to be Veynt asks, it isn't us.</span></li>
               <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" stroke="#ff5c63" stroke-width="2.4" stroke-linecap="round"/></svg><span><strong>A wallet connection or signature.</strong> You only paste a public address.</span></li>
-              <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" stroke="#ff5c63" stroke-width="2.4" stroke-linecap="round"/></svg><span><strong>An account or email.</strong> No sign-up, no tracking, no ads.</span></li>
+              <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" stroke="#ff5c63" stroke-width="2.4" stroke-linecap="round"/></svg><span><strong>Payment for the basics.</strong> Free with up to 5 wallets. No tracking, no ads. Your account is just an email and password.</span></li>
             </ul>
           </div>
           <div class="card">
             <h3>Only 3 Chrome permissions</h3>
             <ul>
-              <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Storage</strong> to keep your wallets and settings in your browser</span></li>
+              <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Storage</strong> to keep you signed in and a copy of your wallets and settings</span></li>
               <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Alarms</strong> to run a check every few minutes</span></li>
               <li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Notifications</strong> to show your alerts</span></li>
             </ul>
@@ -299,7 +300,7 @@
         <div class="faq">
           <details>
             <summary>Is Veynt free?</summary>
-            <p>Yes. Veynt is free, with up to 5 wallets. No account or payment needed.</p>
+            <p>Yes. Veynt is free, with up to 5 wallets. You need a free account (email and password) so your wallets follow you between the extension, the web dashboard and email alerts. No payment needed.</p>
           </details>
           <details>
             <summary>Does it work when Chrome is closed?</summary>
@@ -350,5 +351,6 @@
       </div>
     </div>
   </footer>
+  <script type="module">import { updateNav } from '/js/account.js'; updateNav();</script>
 </body>
 </html>

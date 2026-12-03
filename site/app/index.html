@@ -48,9 +48,10 @@
       <div class="topbar">
         <div>
           <h1>Dashboard</h1>
-          <p class="updated" id="updated" role="status" aria-live="polite">Not checked yet</p>
+          <p class="updated" id="updated" role="status" aria-live="polite">Loading…</p>
         </div>
         <div class="top-actions">
+          <div class="who"><span id="account-email"></span><button type="button" class="link-btn" id="top-logout">Log out</button></div>
           <button class="btn" id="refresh" type="button">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
             <span>Check now</span>
@@ -82,7 +83,7 @@
               <button type="submit" class="btn btn-primary">Add wallet</button>
               <p class="form-msg" id="form-msg" role="status" aria-live="polite"></p>
             </form>
-            <p class="side-note">Read-only. Nothing to connect or sign.</p>
+            <p class="side-note">Read-only. Nothing to connect or sign. Saved to your account, so the extension shows the same wallets.</p>
           </section>
 
           <section class="side-card" id="stables-section">
@@ -96,10 +97,9 @@
             <ol class="events" id="events"></ol>
           </section>
 
-          <section class="side-card pro-card">
-            <h2>Alerts when this tab is closed</h2>
-            <p>This page checks your positions only while it's open. Veynt Pro emails you 24/7, with time-to-liquidation and risk-change warnings. Free during the beta.</p>
-            <a class="btn btn-primary" id="pro-link" href="/pro/">Get email alerts</a>
+          <section class="side-card pro-card" aria-labelledby="email-alerts-title">
+            <h2 id="email-alerts-title">Email alerts, 24/7</h2>
+            <div id="email-alerts"></div>
           </section>
 
           <section class="side-card" id="rpc-card">
@@ -109,7 +109,7 @@
         </aside>
       </div>
 
-      <p class="privacy-foot">Runs in your browser. Your wallet list and settings are saved in this browser only; addresses go to public blockchain nodes to read positions, never to Veynt. Not financial advice.</p>
+      <p class="privacy-foot">Positions are read from your browser through public blockchain nodes. Your wallet list and settings are saved to your Veynt account (<a href="/privacy/#account">privacy</a>). Read-only, not financial advice.</p>
     </div>
   </main>
 
@@ -167,13 +167,28 @@
           <div id="chains"></div>
           <p class="muted">Your node must accept browser requests from <code>https://veynt.app</code> (CORS). RPC links are stored in this browser only and shown by host name.</p>
         </section>
-        <section>
-          <h3>Your data</h3>
-          <p class="muted">Move your wallet list and settings to another browser, or clear everything Veynt saved here.</p>
-          <div class="row-btns">
-            <button type="button" class="btn" id="export">Copy wallet list</button>
-            <button type="button" class="btn btn-danger" id="wipe">Clear all data</button>
+        <section id="account-section">
+          <h3>Account</h3>
+          <p class="acct-line"><span id="acct-email"></span> · <span id="acct-verified"></span> <button type="button" class="link-btn" id="acct-resend">Resend confirmation</button></p>
+          <p class="muted">Your wallets and the settings above are saved to your account and shared with the Veynt extension. RPC links and notification choices stay on this device.</p>
+          <div class="grid">
+            <label>Current password <input type="password" id="pw-current" autocomplete="current-password"></label>
+            <label>New password <input type="password" id="pw-new" autocomplete="new-password" minlength="8"></label>
+            <label class="btn-cell"><span>&nbsp;</span><button type="button" class="btn" id="pw-save">Change password</button></label>
           </div>
+          <div class="row-btns">
+            <button type="button" class="btn" id="logout">Log out</button>
+            <button type="button" class="btn" id="wipe">Clear this browser's cache</button>
+          </div>
+          <details class="danger-zone">
+            <summary>Delete account</summary>
+            <p class="muted">Deletes your account, saved wallets, settings and email alerts from Veynt. This can't be undone.</p>
+            <div class="grid">
+              <label>Password <input type="password" id="del-password" autocomplete="current-password"></label>
+              <label class="btn-cell"><span>&nbsp;</span><button type="button" class="btn btn-danger" id="acct-delete">Delete my account</button></label>
+            </div>
+          </details>
+          <p class="msg" id="acct-msg" role="status" aria-live="polite"></p>
         </section>
       </div>
       <div class="dlg-foot">

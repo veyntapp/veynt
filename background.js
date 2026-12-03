@@ -4,6 +4,7 @@
 
 import { runChecks } from './lib/check.js';
 import { getAll, save, DEFAULT_SETTINGS } from './lib/store.js';
+import { apiCall, applyAccount } from './lib/account.js';
 import { hfText } from './lib/format.js';
 
 const ALARM = 'watchdog-check';
@@ -75,7 +76,44 @@ export function runCheck() {
 }
 
 
+/**
+ * Pull the account's wallets and shared settings (they may have changed on veynt.app).
+ * Returns false when signed out. If Veynt can't be reached, the saved copy keeps being checked.
+ */
+async function syncAccount() {
+  const { session } = await chrome.storage.local.get('session');
+  if (!session?.token) return false;
+  const before = (await getAll()).settings.intervalMin;
+  try {
+    await applyAccount(await apiCall('/api/account', { timeoutMs: 10000 }));
+    await chrome.storage.local.set({ syncError: null });
+  } catch (e) {
+    if (e.status === 401) {
+      await chrome.storage.local.remove(['wallets', 'results', 'alertLog', 'rateHistory', 'morphoCache', 'accountInfo']);
+      notify({
+        key: 'signed-out',
+        level: 'warning',
+        title: 'Log in to Veynt again',
+        message: 'You were signed out (password changed or session expired), so Veynt has stopped checking your wallets.',
+        url: chrome.runtime.getURL('popup/popup.html'),
+      });
+      return false;
+    }
+    await chrome.storage.local.set({ syncError: { at: Date.now(), message: e.message } });
+  }
+  if ((await getAll()).settings.intervalMin !== before) await scheduleAlarm();
+  return true;
+}
+
 async function doCheck() {
+  if (!(await syncAccount())) {
+    // Signed out: nothing is checked. The badge points to the popup's log-in screen.
+    await chrome.action.setBadgeText({ text: '!' });
+    await chrome.action.setBadgeBackgroundColor({ color: '#F5A524' });
+    await chrome.action.setTitle({ title: 'Veynt: log in to start watching your wallets' });
+    return null;
+  }
+  await chrome.action.setTitle({ title: 'Veynt' });
   const { settings, wallets, alertLog, rateHistory, reserveCache, morphoCache } = await getAll();
   const discover = forceDiscovery;
   forceDiscovery = false;

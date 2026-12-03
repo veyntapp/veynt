@@ -9,6 +9,7 @@ database_name = "veynt-pro"
 database_id = "00000000-0000-0000-0000-000000000000"
 [vars]
 SITE_ORIGIN = "https://veynt.app"
+ALLOW_ORIGINS = "http://localhost:8765"
 API_ORIGIN = "http://127.0.0.1:8787"
 EMAIL_FROM = "Veynt <alerts@veynt.app>"
 BETA_MAX_USERS = "2"

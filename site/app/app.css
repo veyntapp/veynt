@@ -215,3 +215,24 @@ dialog form { display: flex; flex-direction: column; max-height: calc(100vh - 42
   .hf { font-size: 22px; min-width: 80px; }
   .col-side { grid-template-columns: 1fr; }
 }
+
+/* Account */
+.who { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13.5px; margin-right: 4px; }
+.who #account-email { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.banner.ok { background: rgba(61,220,151,.08); border-color: rgba(61,220,151,.4); color: var(--body); }
+.pro-card .row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.pro-card .row-btns .btn { width: auto; flex: 1 1 auto; min-height: 38px; font-size: 13.5px; padding: 0 12px; }
+#email-alerts { display: grid; gap: 12px; }
+#email-alerts p { color: var(--body); font-size: 14px; margin: 0; }
+#email-alerts > .btn { width: 100%; }
+.pro-msg:empty { display: none; }
+.err-text { color: var(--danger) !important; }
+.acct-line { font-size: 14.5px; }
+.dlg-body .grid .btn-cell .btn { width: 100%; }
+.danger-zone summary { cursor: pointer; color: var(--danger); font-size: 14px; }
+.danger-zone { display: grid; gap: 8px; }
+.danger-zone[open] { padding-bottom: 4px; }
+.msg { font-size: 13.5px; }
+.msg:empty { display: none; }
+.msg.err { color: var(--danger); } .msg.ok { color: var(--accent); }
+@media (max-width: 640px) { .who #account-email { display: none; } }

@@ -60,7 +60,7 @@ export async function promoteWaitlist(env, now = Date.now()) {
   const max = Number(env.BETA_MAX_USERS || 100);
   const active = (await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE status IN ('active','paused')").first()).n;
   if (active >= max) return 0;
-  const { results } = await env.DB.prepare("SELECT * FROM users WHERE status = 'waitlist' ORDER BY verified_at LIMIT ?").bind(max - active).all();
+  const { results } = await env.DB.prepare("SELECT * FROM users WHERE status = 'waitlist' ORDER BY COALESCE(pro_since, verified_at) LIMIT ?").bind(max - active).all();
   for (const u of results) {
     await env.DB.prepare("UPDATE users SET status = 'active' WHERE id = ?").bind(u.id).run();
     const wallets = (await env.DB.prepare('SELECT address, label FROM wallets WHERE user_id = ?').bind(u.id).all()).results;

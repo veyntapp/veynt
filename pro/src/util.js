@@ -64,9 +64,13 @@ export async function kvGet(db, k) {
 export const kvPutStmt = (db, k, v, at = Date.now()) =>
   db.prepare('INSERT OR REPLACE INTO kv (k, v, at) VALUES (?, ?, ?)').bind(k, JSON.stringify(v), at);
 
-export function cors(env) {
+/** CORS for veynt.app, the browser extension (Chrome/Edge/Firefox) and any extra origins set for tests. */
+export function cors(env, origin = '') {
+  const site = env.SITE_ORIGIN || 'https://veynt.app';
+  const extra = String(env.ALLOW_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const ok = origin === site || extra.includes(origin) || /^(chrome|moz)-extension:\/\/[a-z0-9-]{8,64}$/.test(origin);
   return {
-    'Access-Control-Allow-Origin': env.SITE_ORIGIN || 'https://veynt.app',
+    'Access-Control-Allow-Origin': ok ? origin : site,
     'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'authorization, content-type',
     'Access-Control-Max-Age': '86400',
@@ -74,8 +78,15 @@ export function cors(env) {
   };
 }
 
-export const json = (env, data, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...cors(env) } });
+/** Adds CORS headers for the caller's origin to any response. */
+export function withCors(res, env, origin) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(cors(env, origin))) out.headers.set(k, v);
+  return out;
+}
+
+export const json = (_env, data, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 export const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
