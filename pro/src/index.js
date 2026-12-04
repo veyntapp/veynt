@@ -3,9 +3,11 @@
 import { isAddress, isEmail, randomHex, sha256hex, userFromToken, allow, kvGet, json, cors, withCors, htmlPage, esc } from './util.js';
 import { sendEmail, welcomeEmail, testEmail, accountVerifyEmail, resetPasswordEmail } from './email.js';
 import { runMonitor, siteLinks, userSettings, DEFAULT_SETTINGS } from './monitor.js';
+import { ENTITLEMENTS, PLAN_NAMES, planOf, MAX_WALLETS } from './plans.js';
+import { ask } from './ai.js';
 import { hashPassword, checkPassword, passwordProblem, createSession, sessionUser, appSettings, cleanAppSettings } from './auth.js';
 
-const MAX_WALLETS = 5;
+const SIGNUP_CARRYOVER = 5; // wallets an extension from before accounts (up to 5, kept in the browser) may bring along at signup
 const DAY = 24 * 3600e3;
 
 // Tests can point outside calls (RPCs, Morpho, DefiLlama, Resend) at local mocks.
@@ -21,7 +23,32 @@ function installFetchRewrite(env) {
   globalThis.__rewritten = true;
 }
 
-function cleanWallets(list, { allowEmpty = false } = {}) {
+class LimitError extends Error {
+  constructor(message) {
+    super(message);
+    this.code = 'wallet_limit';
+  }
+}
+
+/**
+ * A plan's wallet limit. Wallets an account already has above it (from before limits, or from Pro) are kept,
+ * but the list can't grow or take new addresses until it's back under the limit.
+ */
+function checkWalletLimit(next, current, plan) {
+  const limit = ENTITLEMENTS[plan].wallets;
+  if (next.length <= limit) return;
+  const had = new Set(current.map((w) => w.address.toLowerCase()));
+  if (next.length <= current.length && next.every((w) => had.has(w.address))) return;
+  throw new LimitError(
+    plan === 'pro'
+      ? `Veynt ${PLAN_NAMES[plan]} watches up to ${limit} wallets.`
+      : `The Free plan watches up to ${limit} wallets. Veynt Pro (free during the beta) watches up to ${ENTITLEMENTS.pro.wallets}.`,
+  );
+}
+
+const walletsOf = async (env, userId) => (await env.DB.prepare('SELECT address, label FROM wallets WHERE user_id = ? ORDER BY rowid').bind(userId).all()).results;
+
+function cleanWallets(list, { allowEmpty = false, max = MAX_WALLETS } = {}) {
   if (!Array.isArray(list)) throw new Error('wallets must be a list');
   const seen = new Set();
   const out = [];
@@ -34,7 +61,7 @@ function cleanWallets(list, { allowEmpty = false } = {}) {
     out.push({ address: a, label: String(w?.label || '').trim().slice(0, 24) });
   }
   if (!out.length && !allowEmpty) throw new Error('Add at least one wallet');
-  if (out.length > MAX_WALLETS) throw new Error(`Veynt watches up to ${MAX_WALLETS} wallets`);
+  if (out.length > max) throw new LimitError(`Veynt watches up to ${max} wallets.`);
   return out;
 }
 
@@ -134,6 +161,7 @@ async function me(request, env) {
       const stmts = [env.DB.prepare('UPDATE users SET settings = ? WHERE id = ?').bind(JSON.stringify(settings), user.id)];
       if (body.wallets) {
         const wallets = cleanWallets(body.wallets);
+        checkWalletLimit(wallets, await walletsOf(env, user.id), planOf(user));
         stmts.push(env.DB.prepare('DELETE FROM wallets WHERE user_id = ?').bind(user.id));
         for (const w of wallets) stmts.push(env.DB.prepare('INSERT INTO wallets (user_id, address, label) VALUES (?, ?, ?)').bind(user.id, w.address, w.label));
       }
@@ -141,7 +169,7 @@ async function me(request, env) {
       if (body.status === 'active' && user.status === 'paused') stmts.push(env.DB.prepare("UPDATE users SET status = 'active' WHERE id = ?").bind(user.id));
       await env.DB.batch(stmts);
     } catch (e) {
-      return json(env, { error: e.message }, 400);
+      return json(env, { error: e.message, ...(e.code ? { code: e.code } : {}) }, 400);
     }
   }
 
@@ -153,6 +181,7 @@ async function me(request, env) {
     status: fresh.status,
     waitlistPosition: fresh.status === 'waitlist' ? await waitlistPosition(env, fresh) : null,
     wallets,
+    walletLimit: ENTITLEMENTS[planOf(fresh)].wallets,
     settings: userSettings(fresh),
     lastCheck: stats?.at || null,
     lastEmailAt: fresh.last_email_at || null,
@@ -217,6 +246,9 @@ async function accountView(env, userId) {
   return {
     email: u.email,
     emailVerified: !!u.verified_at,
+    plan: planOf(u),
+    walletLimit: ENTITLEMENTS[planOf(u)].wallets, // kept for clients that read it directly
+    entitlements: ENTITLEMENTS[planOf(u)],
     wallets,
     appSettings: appSettings(u),
     pro: {
@@ -243,9 +275,9 @@ async function authSignup(request, env) {
 
   let wallets = [];
   try {
-    if (body.wallets) wallets = cleanWallets(body.wallets, { allowEmpty: true });
+    if (body.wallets) wallets = cleanWallets(body.wallets, { allowEmpty: true, max: SIGNUP_CARRYOVER });
   } catch (e) {
-    return json(env, { error: e.message }, 400);
+    return json(env, { error: e.message, ...(e.code ? { code: e.code } : {}) }, 400);
   }
   const existing = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
   if (existing?.password_hash) return json(env, { error: 'There is already an account for this email. Log in instead.', code: 'exists' }, 409);
@@ -358,6 +390,7 @@ async function account(request, env) {
       body = await readBody(request);
       if (body.wallets !== undefined) {
         const wallets = cleanWallets(body.wallets, { allowEmpty: true });
+        checkWalletLimit(wallets, await walletsOf(env, user.id), planOf(user));
         stmts.push(env.DB.prepare('DELETE FROM wallets WHERE user_id = ?').bind(user.id));
         for (const w of wallets) stmts.push(env.DB.prepare('INSERT INTO wallets (user_id, address, label) VALUES (?, ?, ?)').bind(user.id, w.address, w.label));
       }
@@ -380,7 +413,7 @@ async function account(request, env) {
       if (body.pro?.enabled === false && user.status !== 'off') stmts.push(env.DB.prepare("UPDATE users SET status = 'off' WHERE id = ?").bind(user.id));
       if (stmts.length) await env.DB.batch(stmts);
     } catch (e) {
-      return json(env, { error: e.message }, 400);
+      return json(env, { error: e.message, ...(e.code ? { code: e.code } : {}) }, 400);
     }
     if (welcome) {
       const fresh = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first();
@@ -443,6 +476,7 @@ async function route(request, env) {
     if (p === '/api/account/password' && m === 'POST') return await changePassword(request, env);
     if (p === '/api/account/verify' && m === 'POST') return await resendVerify(request, env);
     if (p === '/api/account/test-email' && m === 'POST') return await accountTestEmail(request, env);
+    if (p === '/api/ask' && m === 'POST') return await ask(request, env);
     if (p === '/api/signup' && m === 'POST') return await legacySignup(env);
     if (p === '/api/verify' && m === 'GET') return await verify(url, env);
     if (p === '/api/me' && ['GET', 'PUT', 'DELETE'].includes(m)) return await me(request, env);

@@ -103,7 +103,7 @@ export function updateNav() {
   for (const a of document.querySelectorAll('[data-nav-login]')) {
     if (s) {
       a.textContent = 'My account';
-      a.href = '/app/';
+      a.href = '/app/#account';
     }
   }
 }

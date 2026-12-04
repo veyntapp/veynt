@@ -13,6 +13,7 @@
   <title>Manage your alerts — Veynt Pro</title>
   <meta name="robots" content="noindex">
   <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
   <header>
@@ -29,13 +30,10 @@
       </a>
       <nav aria-label="Main">
         <ul>
-          <li class="hide-sm"><a href="/">Home</a></li>
           <li><a href="/app/">Dashboard</a></li>
-          <li><a href="/calculator/">Calculator</a></li>
-          <li><a href="/pro/">Pro</a></li>
-          <li class="hide-sm"><a href="/support/">Support</a></li>
-          <li class="hide-sm"><a href="/privacy/">Privacy</a></li>
-          <li class="hide-sm"><a href="/login/" data-nav-login>Log in</a></li>
+          <li class="nav-calc"><a href="/calculator/">Calculator</a></li>
+          <li><a href="/plans/">Plans</a></li>
+          <li><a class="nav-login" href="/login/" data-nav-login>Log in</a></li>
         </ul>
       </nav>
     </div>
@@ -50,7 +48,7 @@
         <form class="form card" id="manage" novalidate>
           <p class="note" id="account"></p>
           <div>
-            <div style="font-size:14px;color:var(--muted);margin-bottom:6px">Wallets (up to 5)</div>
+            <div style="font-size:14px;color:var(--muted);margin-bottom:6px">Wallets (up to 10)</div>
             <div id="wallets" style="display:grid;gap:8px"></div>
             <button type="button" class="btn-link" id="add-wallet" style="margin-top:8px">+ Add another wallet</button>
           </div>
@@ -85,20 +83,37 @@
           <button class="btn btn-danger" type="button" id="delete">Delete my data</button>
         </div>
       </div>
-      <div class="card done" id="gone" hidden><h2>Your data is deleted</h2><p style="color:var(--body)">Veynt Pro won't email you again. You can <a href="/pro/">sign up again</a> anytime.</p></div>
+      <div class="card done" id="gone" hidden><h2>Your data is deleted</h2><p style="color:var(--body)">Veynt Pro won't email you again. You can <a href="/plans/">sign up again</a> anytime.</p></div>
     </div>
   </main>
-  <footer>
+  <footer class="foot">
     <div class="wrap">
-      <span>© 2026 Veynt · Not financial advice.</span>
-      <div class="links">
-        <a href="/">Home</a>
-        <a href="/app/">Dashboard</a>
-        <a href="/calculator/">Calculator</a>
-        <a href="/support/">Support</a>
-        <a href="/privacy/">Privacy</a>
-        <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="foot-logo" href="/">VEYNT</a>
+          <p>Read-only liquidation alerts for Aave, Spark and Morpho. No wallet connection, no keys.</p>
+        </div>
+        <nav class="foot-col" aria-label="Product">
+          <h2>Product</h2>
+          <a href="/app/">Dashboard</a>
+          <a href="/calculator/">Calculator</a>
+          <a href="/plans/">Plans</a>
+          <a href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">Chrome extension</a>
+        </nav>
+        <nav class="foot-col" aria-label="Help">
+          <h2>Help</h2>
+          <a href="/support/#faq">FAQ</a>
+          <a href="/#safety">Safety</a>
+          <a href="/support/">Support</a>
+        </nav>
+        <nav class="foot-col" aria-label="Company">
+          <h2>Company</h2>
+          <a href="/privacy/">Privacy</a>
+          <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
+          <a href="mailto:veyntapp@gmail.com">Contact</a>
+        </nav>
       </div>
+      <p class="foot-legal">© 2026 Veynt · Veynt shows public data and alerts. It is not financial advice.</p>
     </div>
   </footer>
   <script type="module" src="/js/pro.js"></script>

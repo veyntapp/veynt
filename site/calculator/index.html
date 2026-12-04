@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <script>/* Signed-in only: send visitors without a session to the login page before anything renders */(function(){try{var s=JSON.parse(localStorage.getItem('veynt.session')||'null');if(s&&/^vs_[0-9a-f]{64}$/.test(s.token))return}catch(e){}location.replace('/login/?next='+encodeURIComponent(location.pathname+location.search+location.hash))})()</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Aave Liquidation Price & Health Factor Calculator — Veynt</title>
   <meta name="description" content="Free Aave V3 and Spark liquidation calculator. Paste a wallet address to see your health factor, liquidation price per asset and what happens if crypto drops. Read-only, no wallet connection.">
@@ -137,6 +138,7 @@
       .hf { font-size: 24px; min-width: 90px; }
     }
   </style>
+  <link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
   <header>
@@ -153,13 +155,10 @@
       </a>
       <nav aria-label="Main">
         <ul>
-          <li class="hide-sm"><a href="/">Home</a></li>
           <li><a href="/app/">Dashboard</a></li>
-          <li><a href="/calculator/" aria-current="page">Calculator</a></li>
-          <li><a href="/pro/">Pro</a></li>
-          <li class="hide-sm"><a href="/support/">Support</a></li>
-          <li class="hide-sm"><a href="/privacy/">Privacy</a></li>
-          <li class="hide-sm"><a href="/login/" data-nav-login>Log in</a></li>
+          <li class="nav-calc"><a href="/calculator/" aria-current="page">Calculator</a></li>
+          <li><a href="/plans/">Plans</a></li>
+          <li><a class="nav-login" href="/login/" data-nav-login>Log in</a></li>
         </ul>
       </nav>
     </div>
@@ -167,7 +166,7 @@
 
   <main>
     <div class="wrap">
-      <p class="eyebrow">Free tool</p>
+      <p class="eyebrow">Calculator</p>
       <h1>Aave liquidation calculator</h1>
       <p class="lede">Paste a wallet address to see its Aave V3 health factor, the liquidation price of each asset, and what happens if crypto prices move. Covers Ethereum, Arbitrum, Base, Optimism and Polygon, plus Spark on Ethereum.</p>
 
@@ -186,11 +185,11 @@
       <div class="cta" id="cta">
         <div>
           <h2>Get alerted before it gets there</h2>
-          <p>Veynt watches your positions every 5 minutes and sends a desktop alert when your health factor drops. Free, read-only Chrome extension.</p>
+          <p>Add this wallet to your dashboard and Veynt checks it every 5 minutes, with email alerts 24/7 and desktop alerts from the Chrome extension.</p>
         </div>
         <div class="cta-btns">
-          <a class="btn btn-primary" href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">Add to Chrome — free</a>
-          <a class="btn" href="/app/">Open the web dashboard</a>
+          <a class="btn btn-primary" href="/app/" id="cta-dash">Add to my dashboard</a>
+          <a class="btn" href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">Get the Chrome extension</a>
         </div>
       </div>
 
@@ -245,17 +244,34 @@
     </div>
   </main>
 
-  <footer>
+  <footer class="foot">
     <div class="wrap">
-      <span>© 2026 Veynt · Not financial advice.</span>
-      <div class="links">
-        <a href="/">Home</a>
-        <a href="/app/">Dashboard</a>
-        <a href="/calculator/">Calculator</a>
-        <a href="/support/">Support</a>
-        <a href="/privacy/">Privacy</a>
-        <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="foot-logo" href="/">VEYNT</a>
+          <p>Read-only liquidation alerts for Aave, Spark and Morpho. No wallet connection, no keys.</p>
+        </div>
+        <nav class="foot-col" aria-label="Product">
+          <h2>Product</h2>
+          <a href="/app/">Dashboard</a>
+          <a href="/calculator/">Calculator</a>
+          <a href="/plans/">Plans</a>
+          <a href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">Chrome extension</a>
+        </nav>
+        <nav class="foot-col" aria-label="Help">
+          <h2>Help</h2>
+          <a href="/support/#faq">FAQ</a>
+          <a href="/#safety">Safety</a>
+          <a href="/support/">Support</a>
+        </nav>
+        <nav class="foot-col" aria-label="Company">
+          <h2>Company</h2>
+          <a href="/privacy/">Privacy</a>
+          <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
+          <a href="mailto:veyntapp@gmail.com">Contact</a>
+        </nav>
       </div>
+      <p class="foot-legal">© 2026 Veynt · Veynt shows public data and alerts. It is not financial advice.</p>
     </div>
   </footer>
 

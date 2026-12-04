@@ -2,128 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b0f14">
-  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon32.png">
-  <link rel="apple-touch-icon" href="/assets/icon128.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
-  <link rel="stylesheet" href="/pro/pro.css">
-  <title>Veynt Pro — 24/7 liquidation alerts by email (free beta)</title>
-  <meta name="description" content="Veynt Pro watches your Aave, Spark and Morpho positions around the clock and emails you before liquidation, with predictive alerts and protocol risk events. Free beta.">
-  <link rel="canonical" href="https://veynt.app/pro/">
-  <meta property="og:title" content="Veynt Pro — liquidation alerts that never sleep">
-  <meta property="og:description" content="24/7 email alerts for Aave, Spark and Morpho, with predictive warnings and protocol risk events. Free beta.">
-  <meta property="og:url" content="https://veynt.app/pro/">
-  <meta property="og:type" content="website">
+  <title>Plans — Veynt</title>
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://veynt.app/plans/">
+  <script>location.replace('/plans/' + location.hash)</script>
+  <meta http-equiv="refresh" content="0; url=/plans/">
 </head>
-<body>
-  <header>
-    <div class="wrap">
-      <a class="brand" href="/" aria-label="Veynt home">
-        <svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true">
-          <rect width="100" height="100" rx="22" fill="#121821"/>
-          <path d="M37 19.1 A17 17 0 0 0 37 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
-          <path d="M63 19.1 A17 17 0 0 1 63 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
-          <circle cx="50" cy="30" r="7" fill="#3ddc97"/>
-          <path d="M22 50 L50 86 L78 50" fill="none" stroke="#3ddc97" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span>VEYNT</span>
-      </a>
-      <nav aria-label="Main">
-        <ul>
-          <li class="hide-sm"><a href="/">Home</a></li>
-          <li><a href="/app/">Dashboard</a></li>
-          <li><a href="/calculator/">Calculator</a></li>
-          <li><a href="/pro/" aria-current="page">Pro</a></li>
-          <li class="hide-sm"><a href="/support/">Support</a></li>
-          <li class="hide-sm"><a href="/privacy/">Privacy</a></li>
-          <li class="hide-sm"><a href="/login/" data-nav-login>Log in</a></li>
-        </ul>
-      </nav>
-    </div>
-  </header>
-  <main>
-    <div class="wrap">
-      <p class="eyebrow">Veynt Pro · free beta</p>
-      <h1>Liquidation alerts that never sleep.</h1>
-      <p class="lede">The extension only works while your browser is open. Pro watches your Aave, Spark and Morpho positions around the clock from our server, and emails you while there's still time to act.</p>
-
-      <div class="features">
-        <div class="card feature">
-          <span class="tag">24/7</span>
-          <h2>Email alerts, browser closed</h2>
-          <p>Health factor warnings, liquidation prices and borrow rate spikes, checked every 5 minutes, day and night.</p>
-        </div>
-        <div class="card feature">
-          <span class="tag">Predictive</span>
-          <h2>Warnings before the drop</h2>
-          <ul>
-            <li>Time to liquidation at the current price trend</li>
-            <li>Market price vs the protocol's price feed</li>
-            <li>Interest slowly wearing down your margin</li>
-          </ul>
-        </div>
-        <div class="card feature">
-          <span class="tag">Risk events</span>
-          <h2>When the rules change</h2>
-          <ul>
-            <li>Liquidation threshold or LTV cuts on your collateral</li>
-            <li>Markets paused or frozen</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="card cta-card" id="signup-card">
-        <h2 style="font-size:24px">Part of your free Veynt account</h2>
-        <p style="color:var(--body)">Create an account, add your wallets on the dashboard, confirm your email, then switch on email alerts. The same account works in the Veynt extension.</p>
-        <div class="row-actions" style="margin-top:16px">
-          <a class="btn btn-primary" id="cta-main" href="/signup/?next=/app/">Create a free account</a>
-          <a class="btn" id="cta-login" href="/login/?next=/app/">Log in</a>
-        </div>
-        <p class="note" style="margin-top:14px">Read-only: Veynt never asks for keys, signatures or a wallet connection. Veynt stores your email, a hashed password, the addresses you add and your settings, and you can delete them anytime.</p>
-      </div>
-
-      <section class="section">
-        <h2>Questions</h2>
-        <details><summary>Is Pro free?</summary><p>Yes, during the beta. If Pro becomes paid later, beta members hear about it first, and nothing is charged without you choosing to subscribe. You can delete your data at any time.</p></details>
-        <details><summary>What if the beta is full?</summary><p>You'll go on the waitlist and get an email the moment a spot opens.</p></details>
-        <details><summary>How fast are the alerts?</summary><p>Positions are checked every 5 minutes. Email delivery usually takes seconds, but alerts can be delayed or missed (provider outages, spam filters), so don't rely on Veynt as your only safeguard.</p></details>
-        <details><summary>What does Veynt Pro store?</summary><p>Your account email and a hashed password, the public addresses you add with their labels, your alert settings and a short history of alerts sent (so you don't get repeats). Never keys, seed phrases or signatures. Details are in the <a href="/privacy/#pro">privacy policy</a>.</p></details>
-        <details><summary>Do I still need the extension?</summary><p>No. Email alerts work on their own, and the <a href="/app/">web dashboard</a> shows your positions on any device. The free <a href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf">extension</a> adds instant desktop alerts while your browser is open, with the same account.</p></details>
-        <details><summary>I joined the beta before accounts. What now?</summary><p>Your alerts keep running. To use the dashboard or extension, <a href="/forgot/">set a password</a> with the same email; your wallets and alert settings are already there.</p></details>
-      </section>
-    </div>
-  </main>
-  <footer>
-    <div class="wrap">
-      <span>© 2026 Veynt · Not financial advice.</span>
-      <div class="links">
-        <a href="/">Home</a>
-        <a href="/app/">Dashboard</a>
-        <a href="/calculator/">Calculator</a>
-        <a href="/support/">Support</a>
-        <a href="/privacy/">Privacy</a>
-        <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
-      </div>
-    </div>
-  </footer>
-  <script type="module">
-    import { session, updateNav } from '/js/account.js';
-    // Links from older extension versions carry wallets after # (veynt.app/pro/#w=0x…); pass them to the dashboard
-    const w = new URLSearchParams(location.hash.slice(1)).get('w');
-    const next = '/app/' + (w ? '#w=' + w : '');
-    if (session()) {
-      const a = document.getElementById('cta-main');
-      a.textContent = 'Turn on email alerts';
-      a.href = next;
-      document.getElementById('cta-login').hidden = true;
-    } else {
-      document.getElementById('cta-main').href = '/signup/?next=' + encodeURIComponent(next);
-      document.getElementById('cta-login').href = '/login/?next=' + encodeURIComponent(next);
-    }
-    updateNav();
-  </script>
+<body style="background:#0b0f14;color:#e7edf5;font-family:system-ui,sans-serif">
+  <p>Veynt Pro now lives on the <a href="/plans/" style="color:#3ddc97">Plans</a> page.</p>
 </body>
 </html>

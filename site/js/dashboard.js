@@ -4,12 +4,14 @@
 // to the account at api.veynt.app so they match the extension; RPC links and results stay in this browser.
 
 import { runChecks } from './veynt/check.js';
-import { DEFAULT_SETTINGS, MAX_WALLETS } from './veynt/store.js';
+import { DEFAULT_SETTINGS, walletLimitOf, PRO_WALLETS, PLANS_URL } from './veynt/store.js';
 import { CHAINS } from './veynt/chains.js';
 import { isAddress } from './veynt/aave.js';
 import { isAllowedRpcUrl, hostOf } from './veynt/rpc.js';
 import { shortAddr, usd, hfText, ago, placeName } from './veynt/format.js';
-import { hfAfterMove, toReachTarget } from './veynt/risk.js';
+import { hfAfterMove, toReachTarget, isStable, thresholdsEstimated } from './veynt/risk.js';
+import { portfolioSummary, exposure, concentration, positionInterest, assetsText, GROUP_NAMES } from './veynt/portfolio.js';
+import { PRESETS, runScenario, breakOrder } from './veynt/stress.js';
 import { hfLevel } from './veynt/alerts.js';
 import { api, requireAccount, logout, clearSession } from './account.js';
 
@@ -41,6 +43,8 @@ function el(tag, attrs = {}, ...children) {
 const fmtAmt = (n) =>
   n >= 1000 ? Math.round(n).toLocaleString('en-US') : n >= 1 ? n.toLocaleString('en-US', { maximumFractionDigits: 3 }) : n.toPrecision(3);
 const fmtPrice = (p) => (p >= 100 ? `$${Math.round(p).toLocaleString('en-US')}` : `$${p.toFixed(p >= 1 ? 2 : 4)}`);
+// Small dollar amounts (interest) always show cents: $1.60, not $1.6
+const usdc = (n) => (n >= 1e4 ? usd(n) : `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const usd0 = (n) => (n >= 1e4 ? usd(n) : `$${Math.round(n).toLocaleString('en-US')}`);
 const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}%`;
 const LEVEL_WORD = { ok: 'SAFE', warning: 'WATCH', danger: 'DANGER' };
@@ -95,8 +99,9 @@ async function syncWallets() {
     return true;
   } catch (e) {
     if (e.status === 401) return location.replace('/login/?next=/app/');
-    setMsg(`Couldn't save to your account: ${e.message}`, true);
     await refreshAccount();
+    if (e.code === 'wallet_limit') limitMsg(true);
+    else setMsg(`Couldn't save to your account: ${e.message}`, true);
     return false;
   }
 }
@@ -155,6 +160,7 @@ async function doCheck(discover) {
       morphoCache: state.morphoCache,
       discover,
       optionsUrl: '#settings',
+      previous: state.results,
     });
     // Wallets may have been removed while the check ran: keep only results for wallets still watched
     const watched = new Set(state.wallets.map((w) => w.address.toLowerCase()));
@@ -228,8 +234,12 @@ async function enableNotifications() {
 function render() {
   renderUpdated();
   renderBanner();
-  renderSummary();
+  renderTabs();
+  renderOverview();
+  renderToolbar();
   renderWallets();
+  renderRisk();
+  renderAsk();
   renderStables();
   renderAlerts();
   renderRpc();
@@ -245,6 +255,13 @@ function allPositions() {
     return (r?.positions || []).map((p) => ({ ...p, wallet: w }));
   });
 }
+
+const timeText = (ts) => (ts ? new Date(ts).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '—');
+const walletName = (w) => w.label || shortAddr(w.address);
+const hasDebt = (p) => p.healthFactor !== null && p.healthFactor !== undefined;
+const volatileDebt = (p) => (p.details?.assets || []).some((a) => a.borrowedUsd > 0.01 && !isStable(a.symbol));
+const thresholdText = (p) =>
+  p.protocol === 'Morpho' ? `LLTV ${Math.round(p.lltvPct * 10) / 10}%` : p.liquidationThresholdPct ? `Liq. threshold ${Math.round(p.liquidationThresholdPct * 100) / 100}%` : '';
 
 function renderUpdated() {
   const { results, settings } = state;
@@ -276,7 +293,7 @@ function renderBanner() {
       el('ul', {},
         risky.map((p) =>
           el('li', {},
-            `Health factor ${hfText(p.healthFactor)} on ${placeName(p)} (${p.wallet.label || shortAddr(p.wallet.address)}). `,
+            `Health factor ${hfText(p.healthFactor)} on ${placeName(p)} (${walletName(p.wallet)})${p.stale ? `, last read ${ago(p.asOf)}` : ''}. `,
             el('a', { href: p.app, target: '_blank', rel: 'noopener', text: PROTOCOL_LINK[p.protocol] || 'Open ↗' }),
           ),
         ),
@@ -286,44 +303,256 @@ function renderBanner() {
   );
 }
 
-function renderSummary() {
-  const box = $('summary');
+// ---------- Views: Overview, Positions, Risk Center ----------
+
+// Positions: filters and sorting
+const SORTS = {
+  risk: { label: 'Lowest health factor', key: (p) => (hasDebt(p) ? p.healthFactor : Infinity), asc: true },
+  debt: { label: 'Highest debt', key: (p) => p.debtUsd ?? -1 },
+  collateral: { label: 'Highest collateral', key: (p) => p.collateralUsd ?? -1 },
+  apy: { label: 'Highest borrow APY', key: (p) => positionInterest(p)?.apy ?? -1 },
+  interest: { label: 'Highest daily interest', key: (p) => positionInterest(p)?.perDay ?? -1 },
+};
+const FILTERS = [
+  { id: 'protocol', label: 'Protocol', values: (ps) => [...new Set(ps.map((p) => p.protocol))].sort(), match: (p, v) => p.protocol === v },
+  { id: 'chain', label: 'Network', values: (ps) => [...new Set(ps.map((p) => p.chainName))].sort(), match: (p, v) => p.chainName === v },
+  { id: 'wallet', label: 'Wallet', values: () => state.wallets.map((w) => w.address.toLowerCase()), text: (v) => walletName(state.wallets.find((w) => w.address.toLowerCase() === v) || { address: v }), match: (p, v) => p.wallet.address.toLowerCase() === v },
+  { id: 'coll', label: 'Collateral', values: (ps) => symbols(ps, (a) => a.collateral && a.suppliedUsd > 0.01), match: (p, v) => (p.details?.assets || []).some((a) => a.symbol === v && a.collateral && a.suppliedUsd > 0.01) },
+  { id: 'debt', label: 'Borrowed', values: (ps) => symbols(ps, (a) => a.borrowedUsd > 0.01), match: (p, v) => (p.details?.assets || []).some((a) => a.symbol === v && a.borrowedUsd > 0.01) },
+  { id: 'risk', label: 'Risk', values: () => ['danger', 'warning', 'ok', 'nodebt'], text: (v) => ({ danger: 'Danger', warning: 'Watch', ok: 'Safe', nodebt: 'No debt' })[v], match: (p, v) => (v === 'nodebt' ? !hasDebt(p) : hasDebt(p) && p.level === v) },
+];
+function symbols(ps, pred) {
+  return [...new Set(ps.flatMap((p) => (p.details?.assets || []).filter(pred).map((a) => a.symbol)))].sort();
+}
+const activeFilters = () => FILTERS.filter((f) => ui.filters[f.id]);
+
+function visiblePositions(list) {
+  const sort = SORTS[ui.sort] || SORTS.risk;
+  const out = list.filter((p) => activeFilters().every((f) => f.match(p, ui.filters[f.id])));
+  const dir = sort.asc ? 1 : -1;
+  return out.sort((a, b) => dir * (sort.key(a) - sort.key(b)) || (a.healthFactor ?? 1e9) - (b.healthFactor ?? 1e9));
+}
+
+const VIEWS = ['overview', 'positions', 'risk', 'ask'];
+const UI_KEY = 'veynt.ui';
+const DEFAULT_COMPARE = ['eth-10', 'eth-20', 'eth-30', 'crypto-20'].map((id) => PRESETS.find((p) => p.id === id));
+const ui = (() => {
+  let s = {};
+  try {
+    s = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {};
+  } catch {
+    s = {};
+  }
+  const moves = { eth: -20, btc: -20, other: -20, stable: 0, ...(s.moves || {}) };
+  return {
+    mode: s.mode === 'list' ? 'list' : 'wallet',
+    sort: SORTS[s.sort] ? s.sort : 'risk',
+    filters: s.filters && typeof s.filters === 'object' ? s.filters : {},
+    moves,
+    target: Number(s.target) > 1 ? Number(s.target) : 1.5,
+    compare: Array.isArray(s.compare) && s.compare.every((c) => c?.moves) ? s.compare.slice(0, 4) : DEFAULT_COMPARE,
+  };
+})();
+let view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
+
+function saveUi() {
+  try {
+    localStorage.setItem(UI_KEY, JSON.stringify({ mode: ui.mode, sort: ui.sort, filters: ui.filters, moves: ui.moves, target: ui.target, compare: ui.compare }));
+  } catch {
+    /* preferences last for this page only */
+  }
+}
+
+function setView(v) {
+  if (!VIEWS.includes(v) || v === view) return;
+  view = v;
+  history.replaceState(null, '', v === 'overview' ? location.pathname : `#${v}`);
+  render();
+  window.scrollTo({ top: 0 });
+}
+
+function renderTabs() {
+  for (const v of VIEWS) {
+    const tab = $(`tab-${v}`);
+    tab.setAttribute('aria-selected', String(v === view));
+    tab.tabIndex = v === view ? 0 : -1;
+    $(`view-${v}`).hidden = v !== view;
+  }
+}
+
+function emptyState() {
+  return el('div', { class: 'empty' },
+    el('h2', { text: 'All your loans in one place' }),
+    el('p', { text: `Add a wallet address to see its Aave V3 and Spark positions on ${CHAINS.length} chains, with health factors, liquidation prices and borrow rates. Turn on Morpho in Settings.` }),
+    el('button', { type: 'button', class: 'btn btn-primary empty-cta', text: 'Add a wallet', onclick: () => { $('addr').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('addr').focus({ preventScroll: true }); } }),
+    el('div', { class: 'points' }, el('span', { text: 'Read-only' }), el('span', { text: 'No wallet connection' }), el('span', { text: 'Nothing leaves your browser except to blockchain nodes' })),
+  );
+}
+
+const tile = (k, v, s, cls = '') => el('div', { class: `tile ${cls}` }, el('div', { class: 'k', text: k }), el('div', { class: 'v', text: v }), s ? el('div', { class: 's', text: s }) : '');
+
+function renderOverview() {
+  const box = $('overview');
+  const tiles = $('summary');
+  const asOf = $('as-of');
   box.replaceChildren();
-  if (!state.wallets.length || !state.results) return;
+  tiles.replaceChildren();
+  asOf.replaceChildren();
+  if (!state.wallets.length) return box.append(emptyState());
+  if (!state.results) return box.append(el('div', { class: 'note', text: checking ? 'Checking your wallets…' : 'Not checked yet.' }));
+
   const pos = allPositions();
-  const sum = (k) => pos.reduce((s, p) => s + (p[k] > 0 ? p[k] : 0), 0);
-  const coll = sum('collateralUsd');
-  const debt = sum('debtUsd');
-  const withDebt = pos.filter((p) => p.healthFactor !== null && p.healthFactor !== undefined);
-  const worst = withDebt.sort((a, b) => a.healthFactor - b.healthFactor)[0];
-  const tile = (k, v, s, cls = '') => el('div', { class: `tile ${cls}` }, el('div', { class: 'k', text: k }), el('div', { class: 'v', text: v }), s ? el('div', { class: 's', text: s }) : '');
-  box.append(
-    worst
-      ? tile('Lowest health factor', hfText(worst.healthFactor), positionTitle(worst), worst.level)
+  const s = portfolioSummary(pos);
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  tiles.append(
+    tile('Collateral', usd(s.collateralUsd)),
+    tile('Debt', usd(s.debtUsd)),
+    tile('Net', `${s.netUsd < 0 ? '−' : ''}${usd(Math.abs(s.netUsd))}`, 'Collateral minus debt'),
+    tile('Interest per day', s.debtUsd > 0 ? usdc(s.interest.perDay) : '$0', s.debtUsd > 0 ? `${usdc(s.interest.per30d)} per 30 days` : 'No debt'),
+    tile('Avg borrow APY', s.avgBorrowApy === null ? '—' : `${s.avgBorrowApy.toFixed(2)}%`, s.avgBorrowApy === null ? '' : 'Weighted by debt'),
+    s.lowest
+      ? tile('Lowest health factor', hfText(s.lowest.healthFactor), positionTitle(s.lowest), s.lowest.level)
       : tile('Lowest health factor', '—', pos.length ? 'No debt anywhere' : 'No positions'),
-    tile('Collateral', usd(coll)),
-    tile('Debt', usd(debt)),
-    tile('Net', usd(Math.max(0, coll - debt)), 'Collateral minus debt'),
-    tile('Positions', String(pos.length), `${state.wallets.length} wallet${state.wallets.length === 1 ? '' : 's'}`),
+  );
+  const notes = [];
+  if (s.unpriced) notes.push(`${plural(s.unpriced, 'position')} without a USD price ${s.unpriced === 1 ? 'is' : 'are'} not in the totals`);
+  if (s.stale) notes.push(`${plural(s.stale, 'position')} from an earlier reading (network unreachable now)`);
+  if (s.unknownCost) notes.push(`interest unknown for ${plural(s.unknownCost, 'position')}`);
+  asOf.append(
+    `Values as of ${timeText(state.results.updatedAt)} · ${plural(s.positions, 'position')} · ${plural(s.protocols, 'protocol')} · ${plural(s.chains, 'chain')} · ${plural(s.wallets || state.wallets.length, 'wallet')}`,
+    notes.length ? el('span', { class: 'warn-text', text: ` · ${notes.join(' · ')}` }) : '',
+  );
+  if (!pos.length) {
+    const what = state.results?.morphoOn ? 'Aave, Spark or Morpho' : 'Aave or Spark';
+    box.append(el('div', { class: 'card' }, el('p', { class: 'note', text: `No ${what} positions found in your wallets yet.` })));
+    return;
+  }
+
+  // Borrowing cost at current rates
+  const cost = el('section', { class: 'card', 'aria-labelledby': 'cost-title' },
+    el('h2', { class: 'card-title', id: 'cost-title', text: 'Borrowing cost at current rates' }),
+    el('div', { class: 'cost-grid' },
+      [['Per day', s.interest.perDay], ['7 days', s.interest.per7d], ['30 days', s.interest.per30d], ['Per year', s.interest.perYear]].map(([k, v]) =>
+        el('div', {}, el('div', { class: 'k', text: k }), el('div', { class: 'v', text: usdc(v) })),
+      ),
+    ),
+    el('p', { class: 'hint', text: 'Estimates from each borrowed asset at its current APY, compounded the way the protocols quote it. Rates move constantly. Interest already paid since you opened a position isn’t tracked yet.' }),
+  );
+
+  // Exposure by asset
+  const exp = exposure(pos);
+  const bars = (rows, unattributed, label) =>
+    el('div', { class: 'exp-col' },
+      el('div', { class: 'p-title', text: label }),
+      rows.length || unattributed > 0
+        ? el('div', { class: 'bars' },
+            rows.slice(0, 6).map((r) =>
+              el('div', { class: 'bar-row', title: `${r.symbol}: ${usd(r.usd)} (${r.pct.toFixed(1)}%)` },
+                el('span', { class: 'bar-k', text: r.symbol }),
+                el('span', { class: 'bar' }, el('span', { class: `bar-fill g-${r.group}`, style: `width:${Math.max(2, r.pct)}%` })),
+                el('span', { class: 'bar-v', text: `${r.pct.toFixed(0)}% · ${usd(r.usd)}` }),
+              ),
+            ),
+            rows.length > 6 ? el('div', { class: 'hint', text: `+ ${rows.length - 6} more` }) : '',
+            unattributed > 0 ? el('div', { class: 'hint', text: `${usd(unattributed)} in positions whose assets couldn’t be read` }) : '',
+          )
+        : el('div', { class: 'hint', text: 'None' }),
+    );
+  const conc = concentration(exp);
+  const expCard = el('section', { class: 'card', 'aria-labelledby': 'exp-title' },
+    el('h2', { class: 'card-title', id: 'exp-title', text: 'Exposure' }),
+    el('div', { class: 'exp' }, bars(exp.collateral, exp.unattributed.collateralUsd, 'Collateral'), bars(exp.debt, exp.unattributed.debtUsd, 'Debt')),
+    conc && conc.pct >= 70 && conc.group !== 'stable'
+      ? el('p', { class: 'hint warn-text' },
+          `${conc.pct.toFixed(0)}% of your collateral is ${GROUP_NAMES[conc.group].toLowerCase()}. A drop there hits most of your positions at once. `,
+          el('a', { href: '#risk', text: 'Stress-test it', onclick: (e) => { e.preventDefault(); setView('risk'); } }),
+        )
+      : '',
+  );
+
+  // Most at risk
+  const ranked = pos.filter(hasDebt).sort((a, b) => a.healthFactor - b.healthFactor).slice(0, 5);
+  const riskCard = el('section', { class: 'card', 'aria-labelledby': 'top-title' },
+    el('div', { class: 'card-head' },
+      el('h2', { class: 'card-title', id: 'top-title', text: 'Most at risk' }),
+      el('button', { type: 'button', class: 'link-btn', text: 'All positions →', onclick: () => setView('positions') }),
+    ),
+    ranked.length
+      ? el('div', { class: 'rows' },
+          ranked.map((p) => {
+            const i = positionInterest(p);
+            return el('div', { class: 'row' },
+              el('div', { class: 'row-main' },
+                el('div', { class: 'row-title', text: positionTitle(p) }),
+                el('div', { class: 'row-sub', text: `${walletName(p.wallet)} · debt ${p.debtUsd == null ? p.debtLabel || '—' : usd(p.debtUsd)}${i?.apy != null ? ` at ${i.apy.toFixed(1)}%` : ''} · ${(p.dropToLiquidationPct ?? 0).toFixed(1)}% buffer${p.stale ? ` · read ${ago(p.asOf)}` : ''}` }),
+              ),
+              el('div', { class: `hf small ${p.level}`, text: hfText(p.healthFactor) }),
+            );
+          }),
+        )
+      : el('p', { class: 'note', text: 'No debt in any position, so nothing can be liquidated.' }),
+  );
+  box.append(riskCard, cost, expCard);
+}
+
+function renderToolbar() {
+  const box = $('toolbar');
+  box.replaceChildren();
+  const all = allPositions();
+  if (!state.wallets.length || !all.length) return;
+  const select = (id, label, options, value, onchange) =>
+    el('label', { class: 'tb-field' },
+      el('span', { text: label }),
+      el('select', { id, onchange },
+        options.map(([v, t]) => {
+          const o = el('option', { value: v, text: t });
+          if (v === value) o.selected = true;
+          return o;
+        }),
+      ),
+    );
+  const shown = visiblePositions(all).length;
+  box.append(
+    el('div', { class: 'toolbar' },
+      el('div', { class: 'seg', role: 'group', 'aria-label': 'Group positions' },
+        ['wallet', 'list'].map((m) =>
+          el('button', { type: 'button', 'aria-pressed': String(ui.mode === m), text: m === 'wallet' ? 'By wallet' : 'All positions', onclick: () => { ui.mode = m; saveUi(); render(); } }),
+        ),
+      ),
+      select('tb-sort', 'Sort', Object.entries(SORTS).map(([k, s]) => [k, s.label]), ui.sort, (e) => { ui.sort = e.target.value; saveUi(); render(); }),
+      FILTERS.map((f) => {
+        const values = f.values(all);
+        if (values.length < 2 && !ui.filters[f.id]) return '';
+        return select(`tb-${f.id}`, f.label, [['', 'All'], ...values.map((v) => [v, f.text ? f.text(v) : v])], ui.filters[f.id] || '', (e) => {
+          if (e.target.value) ui.filters[f.id] = e.target.value;
+          else delete ui.filters[f.id];
+          saveUi();
+          render();
+        });
+      }),
+    ),
+    activeFilters().length
+      ? el('p', { class: 'tb-note' }, `Showing ${shown} of ${all.length} positions. `, el('button', { type: 'button', class: 'link-btn', text: 'Clear filters', onclick: () => { ui.filters = {}; saveUi(); render(); } }))
+      : '',
   );
 }
 
 function renderWallets() {
   const box = $('wallets');
   box.replaceChildren();
-  if (!state.wallets.length) {
-    box.append(
-      el('div', { class: 'empty' },
-        el('h2', { text: 'All your loans in one place' }),
-        el('p', { text: `Add a wallet address to see its Aave V3 and Spark positions on ${CHAINS.length} chains, with health factors, liquidation prices and borrow rates. Turn on Morpho in Settings.` }),
-        el('button', { type: 'button', class: 'btn btn-primary empty-cta', text: 'Add a wallet', onclick: () => { $('addr').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('addr').focus({ preventScroll: true }); } }),
-        el('div', { class: 'points' }, el('span', { text: 'Read-only' }), el('span', { text: 'No wallet connection' }), el('span', { text: 'Nothing leaves your browser except to blockchain nodes' })),
-      ),
-    );
-    return;
-  }
+  if (!state.wallets.length) return box.append(emptyState());
   const res = state.results?.wallets || [];
-  for (const w of state.wallets) box.append(walletCard(w, res.find((x) => x.address.toLowerCase() === w.address.toLowerCase())));
+  if (ui.mode === 'list' && state.results) {
+    const list = visiblePositions(allPositions());
+    if (!list.length) return box.append(el('div', { class: 'note', text: allPositions().length ? 'No positions match these filters.' : 'No positions found.' }));
+    const wrap = el('div', { class: 'flat' });
+    for (const p of list) wrap.append(positionCard(p, `${p.wallet.address.toLowerCase()}|${p.chain}`, { showWallet: true }));
+    return box.append(wrap);
+  }
+  for (const w of state.wallets) {
+    if (ui.filters.wallet && ui.filters.wallet !== w.address.toLowerCase()) continue;
+    box.append(walletCard(w, res.find((x) => x.address.toLowerCase() === w.address.toLowerCase())));
+  }
 }
 
 function walletCard(w, r) {
@@ -338,7 +567,7 @@ function walletCard(w, r) {
         onblur: (e) => saveLabel(w.address, e.target.value),
       })
     : w.label ? el('span', { class: 'label', text: w.label }) : null;
-  const pos = r?.positions || [];
+  const pos = (r?.positions || []).map((p) => ({ ...p, wallet: w }));
   const coll = pos.reduce((s, p) => s + (p.collateralUsd > 0 ? p.collateralUsd : 0), 0);
   const debt = pos.reduce((s, p) => s + (p.debtUsd > 0 ? p.debtUsd : 0), 0);
   const card = el('section', { class: 'wallet', 'aria-label': `Wallet ${w.label || w.address}` },
@@ -362,10 +591,13 @@ function walletCard(w, r) {
     body.append(el('div', { class: 'note', text: checking ? 'Checking…' : 'Not checked yet.' }));
     return card;
   }
-  for (const p of pos) body.append(positionCard(p, `${w.address.toLowerCase()}|${p.chain}`));
+  const shown = visiblePositions(pos);
+  for (const p of shown) body.append(positionCard(p, `${w.address.toLowerCase()}|${p.chain}`));
   if (!pos.length) {
     const what = state.results?.morphoOn ? 'Aave, Spark or Morpho' : 'Aave or Spark';
     body.append(el('div', { class: 'note', text: r.errors.length ? `No ${what} positions found where Veynt could check.` : `No ${what} positions found.` }));
+  } else if (!shown.length) {
+    body.append(el('div', { class: 'note', text: `No positions in this wallet match the filters (${pos.length} hidden).` }));
   }
   const ownErrs = r.errors.filter((e) => e.ownRpc);
   const otherErrs = r.errors.filter((e) => !e.ownRpc);
@@ -391,45 +623,57 @@ function positionTitle(p) {
   return protocol === 'Morpho' ? `${p.chainName} · Morpho ${p.market}` : `${p.chainName} · ${protocol}`;
 }
 
-function positionCard(p, key) {
-  const hasDebt = p.healthFactor !== null && p.healthFactor !== undefined;
-  const pill = hasDebt
-    ? el('div', { class: `hf ${p.level}`, title: 'Health factor: liquidation below 1.00' }, hfText(p.healthFactor), el('small', { text: LEVEL_WORD[p.level] }))
+function positionCard(p, key, { showWallet = false } = {}) {
+  const debtOn = hasDebt(p);
+  const pill = debtOn
+    ? el('div', { class: `hf ${p.level}`, title: p.protocol === 'Morpho' ? 'Health: LLTV × collateral value ÷ debt. Liquidation below 1.00' : 'Health factor: liquidation below 1.00' }, hfText(p.healthFactor), el('small', { text: LEVEL_WORD[p.level] }))
     : el('div', { class: 'hf none', text: 'No debt' });
-  const borrowed = (p.details?.assets || []).filter((a) => a.borrowedUsd > 1);
-  const apy = borrowed.length
-    ? borrowed.reduce((s, a) => s + a.borrowApy * a.borrowedUsd, 0) / borrowed.reduce((s, a) => s + a.borrowedUsd, 0)
-    : null;
-  const card = el('article', { class: `pos ${hasDebt ? p.level : ''}` },
+  const i = positionInterest(p);
+  const assets = p.details?.assets || [];
+  const collText = assetsText(assets, 'collateral');
+  const debtText_ = assetsText(assets, 'debt');
+  const card = el('article', { class: `pos ${debtOn ? p.level : ''}${p.stale ? ' stale' : ''}` },
     el('div', { class: 'pos-top' },
-      el('div', {},
-        el('div', { class: 'pos-title' }, positionTitle(p), el('a', { href: p.app, target: '_blank', rel: 'noopener', text: PROTOCOL_LINK[p.protocol] || 'Open ↗' })),
+      el('div', { class: 'pos-main' },
+        el('div', { class: 'pos-title' },
+          positionTitle(p),
+          showWallet ? el('span', { class: 'wtag', title: p.wallet.address, text: walletName(p.wallet) }) : '',
+          el('a', { href: p.app, target: '_blank', rel: 'noopener', text: PROTOCOL_LINK[p.protocol] || 'Open ↗' }),
+        ),
+        p.stale ? el('div', { class: 'stale-note', text: `Last read ${ago(p.asOf)} at ${timeText(p.asOf)}. Couldn’t reach ${p.chainName} on this check, so this is the previous reading.` }) : '',
         el('div', { class: 'pos-figs' },
           el('span', {}, el('b', { text: 'Collateral ' }), p.collateralUsd == null ? p.collateralLabel || '—' : usd(p.collateralUsd)),
           el('span', {}, el('b', { text: 'Debt ' }), p.debtUsd == null ? p.debtLabel || '—' : usd(p.debtUsd)),
-          apy !== null ? el('span', {}, el('b', { text: 'Borrow APY ' }), el('span', { class: borrowed.some((a) => a.rateWarning) ? 'rate hot' : '', text: `${apy.toFixed(1)}%` })) : '',
-          p.protocol === 'Morpho' ? el('span', {}, el('b', { text: 'LLTV ' }), `${Math.round(p.lltvPct * 10) / 10}%`) : '',
+          i?.apy != null ? el('span', {}, el('b', { text: 'Borrow APY ' }), el('span', { class: assets.some((a) => a.rateWarning) ? 'rate hot' : '', text: `${i.apy.toFixed(1)}%` })) : '',
+          i && i.perDay > 0 ? el('span', {}, el('b', { text: 'Interest ' }), `${usdc(i.perDay)}/day`) : '',
+          thresholdText(p) ? el('span', { class: 'th', text: thresholdText(p) }) : '',
         ),
+        collText || debtText_
+          ? el('div', { class: 'pos-assets' },
+              collText ? el('span', {}, el('b', { text: 'Supplied ' }), collText) : '',
+              debtText_ ? el('span', {}, el('b', { text: 'Borrowed ' }), debtText_) : '',
+            )
+          : '',
       ),
       pill,
     ),
   );
 
-  if (hasDebt) {
+  if (debtOn) {
     const buffer = p.dropToLiquidationPct ?? 0;
-    const mainLiq = (p.details?.assets || [])
+    const mainLiq = assets
       .filter((a) => a.liq && a.collateral && a.liq.direction === 'down')
       .sort((a, b) => b.suppliedUsd - a.suppliedUsd)[0];
     const line = mainLiq
-      ? [`Liquidated if ${mainLiq.symbol} falls to `, el('strong', { text: fmtPrice(mainLiq.liq.price) }), ` (${signed(mainLiq.liq.changePct)})`]
+      ? [`Liquidated if ${mainLiq.symbol} falls to `, el('strong', { text: fmtPrice(mainLiq.liq.price) }), ` (${signed(mainLiq.liq.changePct)})${mainLiq.liq.othersMove ? ', if other prices hold' : ''}`]
       : p.protocol === 'Morpho'
         ? [`Liquidated if ${p.market.split('/')[0]} falls `, el('strong', { text: `${buffer.toFixed(1)}%` }), ` against ${p.market.split('/')[1]}`]
-        : ['Liquidated if all collateral falls ', el('strong', { text: `${buffer.toFixed(1)}%` })];
+        : ['Liquidated if all collateral falls ', el('strong', { text: `${buffer.toFixed(1)}%` }), volatileDebt(p) ? ' and debt prices hold' : ''];
     card.append(
       el('div', { class: 'meter' },
         el('div', { class: 'meter-bar', role: 'img', 'aria-label': `${buffer.toFixed(1)}% buffer before liquidation` },
           el('div', { class: `meter-fill ${p.level}`, style: `width:${Math.min(100, (buffer / 50) * 100)}%` })),
-        el('div', { class: 'meter-text' }, el('span', {}, ...line), el('span', { text: `${buffer.toFixed(1)}% buffer` })),
+        el('div', { class: 'meter-text' }, el('span', {}, ...line), el('span', { text: `${buffer.toFixed(1)}% buffer · read ${timeText(p.asOf || state.results?.updatedAt)}` })),
       ),
     );
   }
@@ -439,7 +683,7 @@ function positionCard(p, key) {
     card.append(
       el('button', {
         type: 'button', class: 'details-btn', 'aria-expanded': String(isOpen),
-        text: isOpen ? 'Hide details ▴' : hasDebt ? 'Assets, liquidation prices & what-if ▾' : 'Assets ▾',
+        text: isOpen ? 'Hide details ▴' : debtOn ? 'Assets, liquidation prices & what-if ▾' : 'Assets ▾',
         onclick: () => { isOpen ? openPanels.delete(key) : openPanels.add(key); render(); },
       }),
     );
@@ -467,12 +711,16 @@ function detailsPanel(p, key) {
           ? el('div', { class: 'a-line' }, `Borrowed ${fmtAmt(a.borrowed)} · ${usd(a.borrowedUsd)} · `, el('span', { class: a.rateWarning ? 'rate hot' : 'rate', text: `${a.borrowApy.toFixed(1)}% APY` }))
           : '',
         a.liq
-          ? el('div', { class: 'a-liq' }, `Liquidated if ${a.symbol} ${a.liq.direction === 'down' ? 'falls' : 'rises'} to `, el('strong', { text: fmtPrice(a.liq.price) }), ` (${signed(a.liq.changePct)})`)
+          ? el('div', { class: 'a-liq' }, `Liquidated if ${a.symbol} ${a.liq.direction === 'down' ? 'falls' : 'rises'} to `, el('strong', { text: fmtPrice(a.liq.price) }), ` (${signed(a.liq.changePct)})${a.liq.othersMove ? ', if other prices hold' : ''}`)
           : '',
       ),
     );
   }
-  panel.append(el('div', {}, el('div', { class: 'p-title', text: 'Assets' }), list));
+  panel.append(el('div', {},
+    el('div', { class: 'p-title', text: 'Assets' }),
+    list,
+    thresholdsEstimated(model) ? el('div', { class: 'hint', text: `${p.protocol} reports a combined liquidation threshold that differs from the assets’ own (for example in eMode), so the per-asset thresholds and liquidation prices here are scaled to match it: estimates.` }) : '',
+  ));
   if (!(model.D > 0)) return panel;
 
   // What-if: move every non-stable price
@@ -524,6 +772,326 @@ function detailsPanel(p, key) {
     ),
   );
   return panel;
+}
+
+// ---------- Risk Center: portfolio stress test ----------
+
+const MOVE_FIELDS = [
+  ['eth', 'ETH and staked ETH'],
+  ['btc', 'BTC'],
+  ['other', 'Other crypto'],
+  ['stable', 'Stablecoins'],
+];
+const moveText = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)}%`;
+const scenarioName = (moves) => {
+  const parts = MOVE_FIELDS.filter(([k]) => Number(moves[k])).map(([k, name]) => `${name.split(' ')[0]} ${moveText(Number(moves[k]))}`);
+  return parts.length ? parts.join(', ') : 'No change';
+};
+const levelOf = (hf) => (hf === null ? 'none' : hf < 1 ? 'danger' : hfLevel(hf, state.settings));
+const hfCell = (hf) => el('span', { class: `lvl-${levelOf(hf)}`, text: hf === null ? '—' : hf < 1 ? `${hfText(hf)} · liquidatable` : hfText(hf) });
+
+function renderRisk() {
+  const box = $('risk');
+  if (!state.wallets.length) return box.replaceChildren(emptyState());
+  const pos = allPositions().filter(hasDebt);
+  if (!state.results || !pos.length) {
+    return box.replaceChildren(
+      el('div', { class: 'card' },
+        el('h2', { class: 'card-title', text: 'Stress test' }),
+        el('p', { class: 'note', text: !state.results ? 'Waiting for the first check of your wallets.' : 'None of your positions has debt, so a market move can’t liquidate them.' }),
+      ),
+    );
+  }
+  if (!$('risk-controls')) box.replaceChildren(riskControls(), el('div', { id: 'risk-results' }), el('div', { id: 'risk-compare' }), el('div', { id: 'risk-break' }));
+  renderRiskResults();
+}
+
+function riskControls() {
+  const inputs = MOVE_FIELDS.map(([k, name]) => {
+    const input = el('input', { type: 'number', id: `mv-${k}`, min: '-99', max: '300', step: '1', value: String(ui.moves[k] ?? 0), inputmode: 'numeric' });
+    input.addEventListener('input', () => {
+      const v = Number(input.value);
+      if (!Number.isFinite(v) || v < -99 || v > 300) return input.classList.add('need');
+      input.classList.remove('need');
+      ui.moves[k] = v;
+      saveUi();
+      renderRiskResults();
+    });
+    return el('label', { class: 'mv' }, el('span', { text: name }), el('span', { class: 'mv-in' }, input, el('span', { text: '%' })));
+  });
+  const target = el('input', { type: 'number', id: 'mv-target', min: '1.05', max: '10', step: '0.05', value: String(ui.target) });
+  target.addEventListener('input', () => {
+    const v = Number(target.value);
+    if (!(v > 1 && v <= 10)) return target.classList.add('need');
+    target.classList.remove('need');
+    ui.target = v;
+    saveUi();
+    renderRiskResults();
+  });
+  const setMoves = (moves) => {
+    ui.moves = { eth: 0, btc: 0, other: 0, stable: 0, ...moves };
+    for (const [k] of MOVE_FIELDS) $(`mv-${k}`).value = String(ui.moves[k]);
+    saveUi();
+    renderRiskResults();
+  };
+  return el('section', { class: 'card', id: 'risk-controls', 'aria-labelledby': 'risk-title' },
+    el('h2', { class: 'card-title', id: 'risk-title', text: 'Stress test your portfolio' }),
+    el('p', { class: 'card-sub', text: 'Move prices by asset group and see every position recalculated with its own protocol’s rules: each Aave and Spark collateral asset with its own liquidation threshold, each Morpho market with its LLTV. Borrowed assets move too.' }),
+    el('div', { class: 'presets', role: 'group', 'aria-label': 'Preset scenarios' },
+      PRESETS.map((p) => el('button', { type: 'button', class: 'chip-btn', text: p.name, onclick: () => setMoves(p.moves) })),
+    ),
+    el('div', { class: 'moves' }, inputs, el('label', { class: 'mv' }, el('span', { text: 'Target health factor' }), el('span', { class: 'mv-in' }, target))),
+  );
+}
+
+function renderRiskResults() {
+  const resBox = $('risk-results');
+  if (!resBox) return;
+  const all = allPositions();
+  const pos = all.filter(hasDebt);
+  const scenario = { moves: ui.moves };
+  const r = runScenario(all, scenario, { target: ui.target }); // totals include positions without debt; the table lists those with debt
+  r.rows = r.rows.filter((x) => hasDebt(x.position));
+  const delta = (a, b) => {
+    const d = b - a;
+    return Math.abs(d) < 0.5 ? 'no change' : `${d > 0 ? '+' : '−'}${usd(Math.abs(d))}`;
+  };
+  const t = r.totals;
+  resBox.replaceChildren(
+    el('section', { class: 'card', 'aria-labelledby': 'res-title' },
+      el('h2', { class: 'card-title', id: 'res-title', text: `If ${scenarioName(ui.moves)}` }),
+      el('div', { class: 'summary mini' },
+        tile('Collateral after', usd(t.after.collateralUsd), delta(t.before.collateralUsd, t.after.collateralUsd)),
+        tile('Debt after', usd(t.after.debtUsd), delta(t.before.debtUsd, t.after.debtUsd)),
+        tile('Net after', `${t.after.netUsd < 0 ? '−' : ''}${usd(Math.abs(t.after.netUsd))}`, delta(t.before.netUsd, t.after.netUsd)),
+        tile('Liquidatable', `${r.liquidatable} of ${pos.length - r.rows.filter((x) => !x.after.known).length}`, r.liquidatable ? 'positions below 1.00' : 'none below 1.00', r.liquidatable ? 'danger' : 'ok'),
+      ),
+      el('div', { class: 'st-table', role: 'table', 'aria-label': 'Positions under this scenario' },
+        el('div', { class: 'st-row st-head', role: 'row' },
+          ['Position', 'Now', 'After', `To get back to ${ui.target.toFixed(2)}`].map((h) => el('span', { role: 'columnheader', text: h })),
+        ),
+        r.rows.map(({ position: p, after: a }) =>
+          el('div', { class: 'st-row', role: 'row' },
+            el('span', { role: 'cell', class: 'st-pos' }, el('strong', { text: positionTitle(p) }), el('small', { text: `${walletName(p.wallet)}${p.stale ? ` · read ${ago(p.asOf)}` : ''}` })),
+            el('span', { role: 'cell', 'data-k': 'Now' }, hfCell(p.healthFactor)),
+            el('span', { role: 'cell', 'data-k': 'After' }, a.known ? hfCell(a.healthFactor) : el('span', { class: 'muted', text: 'Assets unavailable' })),
+            el('span', { role: 'cell', 'data-k': 'Fix', class: 'st-fix' },
+              !a.known ? '—' : !a.toTarget ? el('span', { class: 'muted', text: 'Already above' }) : fixText(a.toTarget),
+            ),
+          ),
+        ),
+      ),
+      r.unknown ? el('p', { class: 'hint', text: `${r.unknown} position${r.unknown > 1 ? 's' : ''} left out of the totals: ${r.unknown > 1 ? 'their' : 'its'} assets couldn’t be read on this check.` }) : '',
+      el('p', { class: 'hint', text: 'Estimates at current protocol oracle prices, one move at a time, with interest and rates unchanged. Liquidations follow the protocols’ price feeds, which can lag or differ from market prices. Not financial advice.' }),
+    ),
+  );
+  renderCompare(pos, all);
+  renderBreakOrder(pos);
+}
+
+function fixText(f) {
+  const repay = f.repayCoveredByMainDebt ? `Repay ~${fmtAmt(f.repayAmount)} ${f.repaySymbol} (${usd0(f.repayUsd)})` : `Repay ~${usd0(f.repayUsd)}`;
+  return el('span', {}, repay, f.addAmount !== null ? el('small', { text: `or add ~${fmtAmt(f.addAmount)} ${f.addSymbol} (${usd0(f.addUsd)})` }) : '');
+}
+
+function renderCompare(pos, all) {
+  const box = $('risk-compare');
+  const cols = ui.compare;
+  const runs = cols.map((c) => runScenario(all, { moves: c.moves }, { target: ui.target }));
+  const hfFor = (run, p) => run.rows.find((x) => x.position === p)?.after;
+  const addCurrent = () => {
+    const name = scenarioName(ui.moves);
+    ui.compare = [...ui.compare.filter((c) => c.name !== name), { name, moves: { ...ui.moves } }].slice(-4);
+    saveUi();
+    renderRiskResults();
+  };
+  box.replaceChildren(
+    el('section', { class: 'card', 'aria-labelledby': 'cmp-title' },
+      el('div', { class: 'card-head' },
+        el('h2', { class: 'card-title', id: 'cmp-title', text: 'Compare scenarios' }),
+        el('button', { type: 'button', class: 'link-btn', text: '+ Add the scenario above', onclick: addCurrent }),
+      ),
+      el('div', { class: 'cmp-wrap' },
+        el('table', { class: 'cmp' },
+          el('thead', {},
+            el('tr', {},
+              el('th', { scope: 'col', text: 'Position' }),
+              el('th', { scope: 'col', text: 'Now' }),
+              cols.map((c, i) =>
+                el('th', { scope: 'col' },
+                  c.name,
+                  el('button', { type: 'button', class: 'x', 'aria-label': `Remove ${c.name}`, text: '×', onclick: () => { ui.compare = cols.filter((_, j) => j !== i); saveUi(); renderRiskResults(); } }),
+                ),
+              ),
+            ),
+          ),
+          el('tbody', {},
+            pos.map((p) =>
+              el('tr', {},
+                el('th', { scope: 'row' }, positionTitle(p), el('small', { text: walletName(p.wallet) })),
+                el('td', {}, hfCell(p.healthFactor)),
+                runs.map((run) => {
+                  const a = hfFor(run, p);
+                  return el('td', {}, a?.known ? hfCell(a.healthFactor) : el('span', { class: 'muted', text: '—' }));
+                }),
+              ),
+            ),
+            el('tr', { class: 'cmp-total' },
+              el('th', { scope: 'row', text: 'Liquidatable' }),
+              el('td', { text: String(pos.filter((p) => p.healthFactor < 1).length) }),
+              runs.map((run) => el('td', { class: run.liquidatable ? 'lvl-danger' : '', text: String(run.liquidatable) })),
+            ),
+            el('tr', { class: 'cmp-total' },
+              el('th', { scope: 'row', text: 'Net (collateral − debt)' }),
+              el('td', { text: usd(runs[0]?.totals.before.netUsd ?? 0) }),
+              runs.map((run) => el('td', { text: `${run.totals.after.netUsd < 0 ? '−' : ''}${usd(Math.abs(run.totals.after.netUsd))}` })),
+            ),
+          ),
+        ),
+      ),
+      !cols.length ? el('p', { class: 'hint', text: 'Add scenarios to compare them side by side (up to 4).' }) : '',
+    ),
+  );
+}
+
+function renderBreakOrder(pos) {
+  const box = $('risk-break');
+  const order = breakOrder(pos, { eth: 1, btc: 1, other: 1, stable: 0 });
+  const noBreak = pos.filter((p) => p.details && !order.some((o) => o.position === p));
+  box.replaceChildren(
+    el('section', { class: 'card', 'aria-labelledby': 'brk-title' },
+      el('h2', { class: 'card-title', id: 'brk-title', text: 'What breaks first' }),
+      el('p', { class: 'card-sub', text: 'How far all crypto prices would have to move together, with stablecoins at $1, before each position reaches a health factor of 1.00.' }),
+      order.length
+        ? el('ol', { class: 'brk' },
+            order.map(({ position: p, point }) =>
+              el('li', {},
+                el('span', {}, el('strong', { text: positionTitle(p) }), el('small', { text: walletName(p.wallet) })),
+                el('span', {
+                  class: point.direction === 'now' || Math.abs(point.movePct) < 10 ? 'lvl-danger' : Math.abs(point.movePct) < 25 ? 'lvl-warning' : '',
+                  text: point.direction === 'now' ? 'Liquidatable now' : point.direction === 'down' ? `crypto ${moveText(Math.round(point.movePct * 10) / 10)}` : `crypto ${moveText(Math.round(point.movePct * 10) / 10)} (its debt rises)`,
+                }),
+              ),
+            ),
+          )
+        : '',
+      noBreak.length ? el('p', { class: 'hint', text: `${noBreak.map(positionTitle).join(', ')}: collateral and debt move together, so a market-wide move alone doesn’t liquidate ${noBreak.length > 1 ? 'them' : 'it'}. Their relative price still matters.` }) : '',
+    ),
+  );
+}
+
+// ---------- Ask Veynt (Veynt Intelligence) ----------
+// Questions go to api.veynt.app, which reads the account's positions on-chain, runs Veynt's own calculations and
+// has an AI model explain them. The conversation lives in this page only.
+
+const ASK_EXAMPLES = [
+  'Which of my positions is closest to liquidation?',
+  'How much interest am I paying per month?',
+  'What happens if ETH drops 25%?',
+  'How much collateral should I add to reach a health factor of 2?',
+  'Am I overexposed to ETH?',
+  'How much would I save if I repaid $10,000?',
+];
+const TOOL_WORDS = { stress_test: 'stress test', reach_health_factor: 'target health factor calculation', repay_debt: 'repayment calculation', add_collateral: 'added-collateral calculation', break_points: 'break-point calculation' };
+const chat = []; // { role, text, meta? }
+let asking = false;
+
+function renderAsk() {
+  const box = $('ask');
+  if (!$('ask-form')) {
+    const input = el('textarea', { id: 'ask-input', rows: '2', maxlength: '500', placeholder: 'Ask about your positions…', 'aria-label': 'Your question' });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        $('ask-form').requestSubmit();
+      }
+    });
+    box.replaceChildren(
+      el('section', { class: 'card ask-card', 'aria-labelledby': 'ask-title' },
+        el('h2', { class: 'card-title', id: 'ask-title' }, 'Ask Veynt ', el('span', { class: 'beta', text: 'Beta' })),
+        el('p', { class: 'card-sub', text: 'Ask about your own positions. Veynt reads them on-chain when you ask, runs its own calculations, and an AI explains the result. Every figure comes from Veynt, not from the AI.' }),
+        el('div', { class: 'ask-log', id: 'ask-log', role: 'log', 'aria-live': 'polite' }),
+        el('div', { class: 'presets', id: 'ask-examples' }, ASK_EXAMPLES.map((q) => el('button', { type: 'button', class: 'chip-btn', text: q, onclick: () => sendQuestion(q) }))),
+        el('form', { id: 'ask-form', class: 'ask-form', onsubmit: (e) => { e.preventDefault(); sendQuestion($('ask-input').value); } },
+          input,
+          el('button', { type: 'submit', class: 'btn btn-primary', id: 'ask-send', text: 'Ask' }),
+        ),
+        el('p', { class: 'hint', id: 'ask-note' }),
+      ),
+    );
+    renderChat();
+  }
+  const limit = account?.entitlements?.aiQuestionsPerDay;
+  $('ask-note').replaceChildren(
+    limit ? `${limit} questions a day on your plan. ` : '',
+    'AI-written explanations of Veynt’s calculations, not financial advice. Veynt can’t move funds. ',
+    el('a', { href: '/privacy/#ai', text: 'What’s shared' }),
+  );
+}
+
+function answerBody(text) {
+  // Plain text only: paragraphs, and lines starting with "- " as a list. Never HTML from the model.
+  const out = [];
+  let list = null;
+  for (const line of String(text).split('\n')) {
+    const t = line.trim();
+    if (!t) { list = null; continue; }
+    if (/^[-•*] /.test(t)) {
+      if (!list) out.push((list = el('ul', {})));
+      list.append(el('li', { text: t.replace(/^[-•*] /, '').replace(/\*\*/g, '') }));
+    } else {
+      list = null;
+      out.push(el('p', { text: t.replace(/\*\*/g, '') }));
+    }
+  }
+  return out;
+}
+
+function renderChat() {
+  const log = $('ask-log');
+  if (!log) return;
+  log.replaceChildren(
+    ...chat.map((m) =>
+      el('div', { class: `msg-${m.role}${m.error ? ' msg-error' : ''}` },
+        m.role === 'user' ? el('p', { text: m.text }) : answerBody(m.text),
+        m.meta ? el('div', { class: 'msg-meta', text: m.meta }) : '',
+        m.link ? el('a', { href: m.link.href, class: 'msg-link', text: m.link.text }) : '',
+      ),
+    ),
+    asking ? el('div', { class: 'msg-assistant thinking', text: 'Reading your positions and calculating…' }) : '',
+  );
+  $('ask-examples').hidden = chat.length > 0;
+  log.scrollTop = log.scrollHeight;
+}
+
+async function sendQuestion(raw) {
+  const question = String(raw || '').trim().slice(0, 500);
+  if (!question || asking) return;
+  const history = chat.filter((m) => !m.error).slice(-6).map((m) => ({ role: m.role, text: m.text }));
+  chat.push({ role: 'user', text: question });
+  $('ask-input').value = '';
+  asking = true;
+  $('ask-send').disabled = true;
+  renderChat();
+  try {
+    const r = await api('/api/ask', { method: 'POST', body: { question, history } });
+    const used = [...new Set((r.trace || []).map((t) => TOOL_WORDS[t.tool] || t.tool))];
+    const notes = [
+      r.readAt ? `Positions read at ${timeText(Date.parse(r.readAt))}` : '',
+      used.length ? `Calculated by Veynt: ${used.join(', ')}` : r.readAt ? 'Figures from Veynt’s snapshot' : '',
+      r.stale ? `${r.stale} reading${r.stale > 1 ? 's' : ''} from earlier` : '',
+      r.unreachable?.length ? `couldn’t reach ${r.unreachable.join(', ')}` : '',
+    ].filter(Boolean);
+    chat.push({ role: 'assistant', text: r.answer, meta: notes.join(' · ') });
+  } catch (e) {
+    if (e.status === 401) return location.replace('/login/?next=/app/%23ask');
+    chat.push({ role: 'assistant', error: true, text: e.message, link: e.code === 'ai_limit' || e.code === 'ai_plan' ? { href: '/plans/', text: 'See plans' } : null });
+  } finally {
+    asking = false;
+    $('ask-send').disabled = false;
+    renderChat();
+    $('ask-input').focus();
+  }
 }
 
 function renderStables() {
@@ -598,12 +1166,15 @@ function renderRpc() {
   );
 }
 
+const walletLimit = () => walletLimitOf(account);
+
 function renderForm() {
-  const full = state.wallets.length >= MAX_WALLETS;
+  const full = state.wallets.length >= walletLimit();
   $('addr').disabled = full;
   $('label').disabled = full;
   $('add-form').querySelector('button').disabled = full;
-  if (full) setMsg(`Your account watches up to ${MAX_WALLETS} wallets.`);
+  if (full) limitMsg();
+  else if ($('form-msg').dataset.limit) setMsg('');
   else if (!storageOk) setMsg("This browser isn't saving data for veynt.app, so you'll need to log in again next time.", true);
 }
 
@@ -611,16 +1182,25 @@ setInterval(renderUpdated, 30_000);
 
 // ---------- Wallets ----------
 
-function setMsg(text, isErr = false) {
+function setMsg(text, isErr = false, link = null) {
   const m = $('form-msg');
   m.textContent = text;
+  if (link) m.append(' ', el('a', { href: link.href, text: link.text }));
   m.className = `form-msg${isErr ? ' err' : ''}`;
+  delete m.dataset.limit;
+}
+
+/** The wallet list is at the plan's limit: say so, and on Free point to Pro. */
+function limitMsg(isErr = false) {
+  if (account?.plan === 'pro') setMsg(`Veynt Pro watches up to ${walletLimit()} wallets.`, isErr);
+  else setMsg(`The Free plan watches ${walletLimit()} wallets.`, isErr, { href: PLANS_URL, text: `Get Pro for up to ${PRO_WALLETS}, free during the beta.` });
+  $('form-msg').dataset.limit = '1';
 }
 
 function addWallets(list) {
   let added = 0;
   for (const { address, label = '' } of list) {
-    if (state.wallets.length >= MAX_WALLETS) break;
+    if (state.wallets.length >= walletLimit()) break;
     if (!isAddress(address) || state.wallets.some((w) => w.address.toLowerCase() === address.toLowerCase())) continue;
     state.wallets.push({ address, label: label.slice(0, 24) });
     added++;
@@ -634,7 +1214,7 @@ $('add-form').addEventListener('submit', async (e) => {
   const label = $('label').value.trim();
   if (!isAddress(address)) return setMsg('That doesn’t look like a wallet address (0x + 40 characters).', true);
   if (state.wallets.some((w) => w.address.toLowerCase() === address.toLowerCase())) return setMsg('Already watching that wallet.', true);
-  if (state.wallets.length >= MAX_WALLETS) return setMsg(`Your account watches up to ${MAX_WALLETS} wallets.`, true);
+  if (state.wallets.length >= walletLimit()) return limitMsg(true);
   addWallets([{ address, label }]);
   $('addr').value = '';
   $('label').value = '';
@@ -644,7 +1224,8 @@ $('add-form').addEventListener('submit', async (e) => {
   setMsg('Added. Checking positions…');
   render();
   await check({ discover: true });
-  setMsg('');
+  if (state.wallets.length >= walletLimit()) limitMsg();
+  else setMsg('');
 });
 
 function removeWallet(address) {
@@ -821,6 +1402,7 @@ function acctMsg(text, kind = '') {
 function fillAccount() {
   $('acct-email').textContent = account?.email || '';
   $('acct-verified').textContent = account?.emailVerified ? 'Confirmed' : 'Not confirmed yet';
+  $('acct-plan').replaceChildren(`${account?.plan === 'pro' ? 'Pro' : 'Free'} plan, up to ${walletLimit()} wallets · `, el('a', { href: '/plans/', text: 'See plans' }));
   $('acct-verified').className = account?.emailVerified ? 'lvl-ok' : 'lvl-warning';
   $('acct-resend').hidden = !!account?.emailVerified;
   for (const id of ['pw-current', 'pw-new', 'del-password']) $(id).value = '';
@@ -950,9 +1532,27 @@ function importFromHash() {
   const list = w.split(',').map((a) => ({ address: a.trim() }));
   const added = addWallets(list);
   const skipped = list.filter((x) => isAddress(x.address)).length - added;
-  if (added) setMsg(`Added ${added} wallet${added > 1 ? 's' : ''} from the link.${skipped ? ` ${skipped} ${skipped > 1 ? 'were' : 'was'} already here or over the limit.` : ''}`);
+  const atLimit = skipped && state.wallets.length >= walletLimit() && account?.plan !== 'pro';
+  if (added) setMsg(`Added ${added} wallet${added > 1 ? 's' : ''} from the link.${skipped ? ` ${skipped} ${skipped > 1 ? 'were' : 'was'} already here or over your plan's limit.` : ''}`, false, atLimit ? { href: PLANS_URL, text: `Get Pro for up to ${PRO_WALLETS}.` } : null);
+  else if (atLimit) limitMsg(true);
   return added;
 }
+
+for (const v of VIEWS) $(`tab-${v}`).addEventListener('click', () => setView(v));
+$('tab-overview').parentElement.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const next = VIEWS[(VIEWS.indexOf(view) + (e.key === 'ArrowRight' ? 1 : VIEWS.length - 1)) % VIEWS.length];
+  setView(next);
+  $(`tab-${next}`).focus();
+});
+
+window.addEventListener('hashchange', () => {
+  const v = location.hash.slice(1);
+  if (VIEWS.includes(v) && v !== view) {
+    view = v;
+    render();
+  }
+});
 
 window.addEventListener('hashchange', async () => {
   if (importFromHash()) {

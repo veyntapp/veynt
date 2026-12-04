@@ -26,3 +26,9 @@ export function placeName(p) {
 
 /** Debt as dollars, or in tokens when no dollar price is known. */
 export const debtText = (p) => (p.debtUsd === null || p.debtUsd === undefined ? p.debtLabel || '—' : usd(p.debtUsd));
+
+/** "Liquidated if WETH falls to $2,550 (−15.0%)", plus "if other prices hold" when other volatile assets matter. */
+export function liqSentence(a, fmtPrice) {
+  const move = `${a.liq.changePct > 0 ? '+' : '−'}${Math.abs(a.liq.changePct).toFixed(1)}%`;
+  return `Liquidated if ${a.symbol} ${a.liq.direction === 'down' ? 'falls' : 'rises'} to ${fmtPrice(a.liq.price)} (${move})${a.liq.othersMove ? ', if other prices hold' : ''}`;
+}

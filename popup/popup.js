@@ -1,8 +1,8 @@
-import { getAll, MAX_WALLETS } from '../lib/store.js';
+import { getAll, walletLimitOf, PRO_WALLETS, PLANS_URL } from '../lib/store.js';
 import { isAddress } from '../lib/aave.js';
 import { CHAINS } from '../lib/chains.js';
 import { shortAddr, usd, hfText, ago } from '../lib/format.js';
-import { hfAfterMove, toReachTarget } from '../lib/risk.js';
+import { hfAfterMove, toReachTarget, isStable } from '../lib/risk.js';
 import { hfLevel } from '../lib/alerts.js';
 import { apiCall, applyAccount, authenticate, signOut } from '../lib/account.js';
 
@@ -64,7 +64,7 @@ function setAuthMode(mode) {
   const signup = mode === 'signup';
   $('auth-title').textContent = signup ? 'Create your Veynt account' : 'Log in to Veynt';
   $('auth-sub').textContent = signup
-    ? 'Free. Watch up to 5 wallets here and on veynt.app, and turn on 24/7 email alerts.'
+    ? 'Free. Watch 2 wallets here and on veynt.app, or up to 10 with Veynt Pro and its 24/7 email alerts.'
     : 'Use your Veynt account. The same wallets show here, on veynt.app and in email alerts.';
   $('auth-submit').textContent = signup ? 'Create account' : 'Log in';
   $('auth-switch-text').textContent = signup ? 'Already have an account?' : 'New to Veynt?';
@@ -154,10 +154,11 @@ function render() {
   } else if (!state.syncError && sync) sync.remove();
 
   // Form state
-  const full = wallets.length >= MAX_WALLETS;
+  const full = wallets.length >= walletLimitOf(state.accountInfo);
   $('addr').disabled = full;
   $('label').disabled = full;
-  if (full) setMsg(`Your account watches up to ${MAX_WALLETS} wallets.`);
+  if (full) limitMsg();
+  else if ($('form-msg').dataset.limit) setMsg('');
 }
 
 const LOCK = () => {
@@ -315,6 +316,7 @@ function positionRow(p, key) {
           text: `Collateral ${p.collateralUsd == null ? p.collateralLabel : usd(p.collateralUsd)} · Debt ${p.debtUsd == null ? p.debtLabel : usd(p.debtUsd)}` +
             (p.protocol === 'Morpho' ? ` · LLTV ${Math.round(p.lltvPct * 10) / 10}%` : ''),
         }),
+        p.stale ? el('div', { class: 'pos-stale', text: `Last read ${ago(p.asOf)}: couldn’t reach ${p.chainName} on this check` }) : '',
       ),
       pill,
     ),
@@ -330,7 +332,7 @@ function positionRow(p, key) {
           el('span', {
             text: p.protocol === 'Morpho'
               ? `Liquidated if ${p.market.split('/')[0]} falls ${buffer.toFixed(1)}% vs ${p.market.split('/')[1]}`
-              : `Liquidated if all collateral falls ${buffer.toFixed(1)}%`,
+              : `Liquidated if all collateral falls ${buffer.toFixed(1)}%${(p.details?.assets || []).some((a) => a.borrowedUsd > 0.01 && !isStable(a.symbol)) ? ' and debt prices hold' : ''}`,
           }),
           el('a', { href: p.app, target: '_blank', rel: 'noopener', text: PROTOCOL_LINK[p.protocol] || 'Aave ↗' }),
         ),
@@ -383,7 +385,7 @@ function detailsPanel(p, key) {
         el('div', { class: `a-liq ${a.liq.direction}` },
           `Liquidated if ${a.symbol} ${a.liq.direction === 'down' ? 'falls' : 'rises'} to `,
           el('strong', { text: fmtPrice(a.liq.price) }),
-          ` (${signed(a.liq.changePct)})`,
+          ` (${signed(a.liq.changePct)})${a.liq.othersMove ? ', if other prices hold' : ''}`,
         ),
       );
     }
@@ -459,10 +461,20 @@ function detailsPanel(p, key) {
   return panel;
 }
 
-function setMsg(text, isErr = false) {
+function setMsg(text, isErr = false, link = null) {
   const m = $('form-msg');
   m.textContent = text;
+  if (link) m.append(' ', el('a', { href: link.href, target: '_blank', rel: 'noopener', text: link.text }));
   m.className = `form-msg${isErr ? ' err' : ''}`;
+  delete m.dataset.limit;
+}
+
+/** The wallet list is at the plan's limit: say so, and on Free point to Pro. */
+function limitMsg(isErr = false) {
+  const limit = walletLimitOf(state.accountInfo);
+  if (state.accountInfo?.plan === 'pro') setMsg(`Veynt Pro watches up to ${limit} wallets.`, isErr);
+  else setMsg(`The Free plan watches ${limit} wallets.`, isErr, { href: PLANS_URL, text: `Get Pro for up to ${PRO_WALLETS} (free in beta)` });
+  $('form-msg').dataset.limit = '1';
 }
 
 async function refresh() {
@@ -481,18 +493,23 @@ async function addWallet(e) {
   const label = $('label').value.trim();
   if (!isAddress(address)) return setMsg('That doesn’t look like a wallet address (0x + 40 characters).', true);
   if (state.wallets.some((w) => w.address.toLowerCase() === address.toLowerCase())) return setMsg('Already watching that wallet.', true);
-  if (state.wallets.length >= MAX_WALLETS) return setMsg(`Your account watches up to ${MAX_WALLETS} wallets.`, true);
+  if (state.wallets.length >= walletLimitOf(state.accountInfo)) return limitMsg(true);
   setMsg('Saving to your account…');
   try {
     await saveWallets([...state.wallets, { address, label }]);
   } catch (err) {
+    if (err.code === 'wallet_limit') {
+      await refresh(); // the plan may have changed elsewhere; show the current limit
+      return limitMsg(true);
+    }
     return setMsg(err.message, true);
   }
   $('addr').value = '';
   $('label').value = '';
   setMsg('Added. Checking positions…');
   await refresh();
-  setMsg('');
+  if (state.wallets.length >= walletLimitOf(state.accountInfo)) limitMsg();
+  else setMsg('');
 }
 
 /** Wallet changes go to the account first, so the web dashboard and email alerts see them too. */

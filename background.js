@@ -114,11 +114,11 @@ async function doCheck() {
     return null;
   }
   await chrome.action.setTitle({ title: 'Veynt' });
-  const { settings, wallets, alertLog, rateHistory, reserveCache, morphoCache } = await getAll();
+  const { settings, wallets, alertLog, rateHistory, reserveCache, morphoCache, results: previous } = await getAll();
   const discover = forceDiscovery;
   forceDiscovery = false;
   const out = await runChecks({
-    settings, wallets, alertLog, rateHistory, reserveCache, morphoCache, discover,
+    settings, wallets, alertLog, rateHistory, reserveCache, morphoCache, discover, previous,
     optionsUrl: chrome.runtime.getURL('options/options.html'),
   });
   if (settings.notifyEnabled) out.toSend.forEach(notify);

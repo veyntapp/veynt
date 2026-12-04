@@ -28,7 +28,9 @@
 
 ## Veynt Pro (free beta)
 
-Browsers only run extensions while they're open, so [Veynt Pro](https://veynt.app/pro/) email alerts, switched on from the dashboard, watch your account's wallets from a server 24/7. It adds predictive alerts (time to liquidation at the current price trend, market price vs the protocol's price feed, interest drift) and risk events (liquidation threshold or LTV cuts, paused or frozen markets). The server is a Cloudflare Worker in [`pro/`](pro/) that reuses this extension's `lib/` code. The same Worker runs accounts (`/api/auth/*`, `/api/account`). Users can delete their account and data anytime.
+Browsers only run extensions while they're open, so [Veynt Pro](https://veynt.app/plans/) email alerts, switched on from the dashboard, watch your account's wallets from a server 24/7. It adds predictive alerts (time to liquidation at the current price trend, market price vs the protocol's price feed, interest drift) and risk events (liquidation threshold or LTV cuts, paused or frozen markets). The server is a Cloudflare Worker in [`pro/`](pro/) that reuses this extension's `lib/` code. The same Worker runs accounts (`/api/auth/*`, `/api/account`). Users can delete their account and data anytime.
+
+**Plans.** Free accounts watch 2 wallets; Pro (an email alerts seat, active or paused) watches up to 10. Plans and what they include live in one entitlements map (`pro/src/plans.js`): wallet limits, which alert kinds run, and switches for features not built yet. The server enforces it on every wallet change and in the 24/7 monitor, and returns `plan`, `walletLimit` and `entitlements` with the account, so clients never hard-code limits. Wallets an account already has above its limit (after leaving Pro, or brought from an older extension at signup, up to 5) are kept and still watched, but the list can't grow until it's back under the limit.
 
 ## Privacy and safety
 
@@ -54,7 +56,7 @@ Every few minutes (default 5) the background service worker:
 
 All ABI encoding and decoding is hand-written in `lib/abi.js`. There are no runtime dependencies.
 
-**Limit:** browsers only run extensions while they're open. If the browser is closed, the extension can't alert you ([Veynt Pro](https://veynt.app/pro/) covers that).
+**Limit:** browsers only run extensions while they're open. If the browser is closed, the extension can't alert you ([Veynt Pro](https://veynt.app/plans/) covers that).
 
 ### Contract addresses
 
@@ -90,7 +92,9 @@ Unit tests cover decoding, alert logic, risk math (liquidation prices, what-if, 
 | `lib/aave.js` | `getUserAccountData` encode/decode |
 | `lib/reserves.js` | Per-asset reads via Multicall3 (Aave and Spark) |
 | `lib/morpho.js` | Morpho Blue market discovery and on-chain reads |
-| `lib/risk.js` | Liquidation prices, what-if, repay/add math |
+| `lib/risk.js` | Per-position risk model: liquidation prices, what-if, repay/add math |
+| `lib/portfolio.js` | Portfolio totals, borrowing cost at current rates, debt-weighted APY, exposure by asset and group |
+| `lib/stress.js` | Portfolio stress tests with each protocol's own thresholds, scenario presets, break points |
 | `lib/predict.js` | Pro: time to liquidation, oracle gap, interest drift, risk events |
 | `lib/alerts.js` | When to alert (pure logic) |
 | `lib/rpc.js` | JSON-RPC client, fallbacks, Own RPC only |

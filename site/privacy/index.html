@@ -61,10 +61,9 @@
     @media (max-width: 560px) {
       h1 { font-size: 32px; }
       main { padding-top: 40px; }
-      .pnav { gap: 16px !important; }
-      .pnav a:nth-child(n+4) { display: none; }
     }
   </style>
+  <link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
   <header>
@@ -77,7 +76,14 @@
         </svg>
         <span>VEYNT</span>
       </a>
-      <nav class="pnav" style="display:flex;gap:20px"><a href="/app/">Dashboard</a><a href="/calculator/">Calculator</a><a href="/pro/">Pro</a><a href="/support/">Support</a><a href="mailto:veyntapp@gmail.com">Contact</a><a href="/login/" data-nav-login>Log in</a></nav>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="/app/">Dashboard</a></li>
+          <li class="nav-calc"><a href="/calculator/">Calculator</a></li>
+          <li><a href="/plans/">Plans</a></li>
+          <li><a class="nav-login" href="/login/" data-nav-login>Log in</a></li>
+        </ul>
+      </nav>
     </div>
   </header>
 
@@ -94,7 +100,7 @@
       <p>Veynt is a read-only service that alerts you when your Aave, Spark or Morpho lending positions get close to liquidation, and when major stablecoins move away from $1. It comes as a browser extension, a web dashboard at veynt.app, and optional email alerts (Veynt Pro). You add public wallet addresses; Veynt checks them and alerts you.</p>
 
       <h2 id="account">Your Veynt account</h2>
-      <p>To use the extension, the dashboard or the wallet check in the calculator, you create an account with an email address and a password.</p>
+      <p>To use the extension, the dashboard or the calculator, you create an account with an email address and a password. The home page preview needs no account.</p>
       <ul>
         <li><strong>What we store on our server:</strong> your email address; your password, only as a salted PBKDF2-SHA256 hash (we can't read it); the public wallet addresses and labels you add; your shared settings (alert levels, check frequency, chains, Spark and Morpho choices); whether you've confirmed your email; and sign-in sessions (a random token per device, stored only as a hash, with the device type "web" or "extension" and when it was last used).</li>
         <li><strong>What stays on your device:</strong> custom RPC links (they can contain private API keys), the Own RPC only choice, notification choices, the latest check results and a short alert history.</li>
@@ -128,6 +134,11 @@
               <td>Morpho (api.morpho.org). <strong>Only if you turn Morpho on</strong>; off by default, and always off with Own RPC only</td>
               <td>The wallet addresses you added, at most every 3 hours and when you press refresh</td>
               <td>To find which Morpho markets each wallet uses. The positions themselves are then read on-chain through your RPCs</td>
+            </tr>
+            <tr>
+              <td>Anthropic (Claude API). <strong>Only when you ask Ask Veynt a question</strong></td>
+              <td>Your question, recent messages in that conversation, and a summary of your positions with wallet labels and shortened addresses. No full addresses, no email</td>
+              <td>To write the answer. <a href="#ai">Details</a></td>
             </tr>
           </tbody>
         </table>
@@ -170,8 +181,8 @@
         <li><strong>Your control:</strong> every email has links to change your alerts, pause all emails, or delete your data. Deleting removes your email, wallets, settings and alert history from our database right away. Copies in Cloudflare's and Resend's own logs expire under their retention policies.</li>
       </ul>
 
-      <h2>The calculator on veynt.app</h2>
-      <p>The <a href="/calculator/">liquidation calculator</a> needs you to be logged in to check a wallet, but the check itself runs in your browser: the address goes in read-only requests to the same public blockchain nodes the extension uses (PublicNode by default, with backups), not to Veynt, and we don't store it. The position planner works without an account and fetches ETH and BTC prices from DefiLlama, with no address included.</p>
+      <h2>The calculator and the home page preview</h2>
+      <p>The <a href="/calculator/">liquidation calculator</a> is for logged-in users, and the wallet preview on the home page works without an account. Both run in your browser: the address goes in read-only requests to the same public blockchain nodes the extension uses (PublicNode by default, with backups), not to Veynt, and we don't store it. The preview reads Aave V3 and Spark only and saves nothing. The calculator's position planner fetches ETH and BTC prices from DefiLlama, with no address included.</p>
       <p>The address you check goes into the page link after a <code>#</code>, so you can share the result. Browsers never send that part of a link to our server. Our host, Cloudflare, processes standard connection data, such as your IP address, to serve the website, like any website host.</p>
 
       <h2 id="dashboard">The dashboard on veynt.app</h2>
@@ -182,15 +193,49 @@
         <li><strong>Links:</strong> links that add wallets (veynt.app/app/#w=…) keep the addresses after the #, which browsers don't send to servers.</li>
       </ul>
 
+      <h2 id="ai">Ask Veynt (Veynt Intelligence, beta)</h2>
+      <p>Ask Veynt is optional: nothing is sent unless you ask a question. When you do:</p>
+      <ul>
+        <li><strong>Veynt's server reads your positions.</strong> It checks the wallets saved to your account on-chain, through the same public RPC providers listed above (and Morpho's API if you turned Morpho on), from Veynt's server rather than your browser. RPC links you set on your own devices aren't used here.</li>
+        <li><strong>Anthropic writes the explanation.</strong> Veynt sends your question, up to six earlier messages from the same conversation, and a summary of your positions to Anthropic's Claude API: amounts, prices, rates, health factors, wallet labels and shortened addresses (like 0x1234…abcd). It never sends your full wallet addresses or your email. Anthropic handles this data under its <a href="https://www.anthropic.com/legal/privacy" rel="noopener">privacy policy</a> and commercial terms.</li>
+        <li><strong>Every figure comes from Veynt's own calculations,</strong> not from the AI, and each answer shows when your positions were read.</li>
+        <li><strong>Veynt doesn't store your questions or answers.</strong> The conversation lives only in the open dashboard tab. The server keeps a count of questions per account to apply the daily limit, and may keep your positions in memory for up to 3 minutes so follow-up questions are fast.</li>
+      </ul>
+      <p>Answers are AI-written explanations of public data, not financial advice, and can be wrong. Veynt can't move funds and never acts on an answer.</p>
+
       <h2>Contact</h2>
       <p>Questions about privacy: <a href="mailto:veyntapp@gmail.com">veyntapp@gmail.com</a></p>
     </div>
   </main>
 
-  <footer>
+  <footer class="foot">
     <div class="wrap">
-      <span>© 2026 Veynt</span>
-      <span>Veynt shows public data and alerts. It is not financial advice.</span>
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="foot-logo" href="/">VEYNT</a>
+          <p>Read-only liquidation alerts for Aave, Spark and Morpho. No wallet connection, no keys.</p>
+        </div>
+        <nav class="foot-col" aria-label="Product">
+          <h2>Product</h2>
+          <a href="/app/">Dashboard</a>
+          <a href="/calculator/">Calculator</a>
+          <a href="/plans/">Plans</a>
+          <a href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">Chrome extension</a>
+        </nav>
+        <nav class="foot-col" aria-label="Help">
+          <h2>Help</h2>
+          <a href="/support/#faq">FAQ</a>
+          <a href="/#safety">Safety</a>
+          <a href="/support/">Support</a>
+        </nav>
+        <nav class="foot-col" aria-label="Company">
+          <h2>Company</h2>
+          <a href="/privacy/">Privacy</a>
+          <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
+          <a href="mailto:veyntapp@gmail.com">Contact</a>
+        </nav>
+      </div>
+      <p class="foot-legal">© 2026 Veynt · Veynt shows public data and alerts. It is not financial advice.</p>
     </div>
   </footer>
   <script type="module">import { updateNav } from '/js/account.js'; updateNav();</script>

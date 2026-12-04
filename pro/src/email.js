@@ -99,7 +99,14 @@ export function welcomeEmail({ status, wallets, links, waitlistPos }) {
   };
 }
 
-export function alertEmail(alerts, links) {
+/** When and how the data behind an alert was read, so nobody mistakes 5-minute checks for continuous monitoring. */
+export function checkNote(checkedAt) {
+  const t = new Date(checkedAt);
+  const when = `${t.toISOString().slice(11, 16)} UTC on ${t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
+  return `Checked at ${when}. Veynt checks every 5 minutes, not continuously. Positions are read on-chain through public RPCs at the protocols' own oracle prices; market prices come from DefiLlama. Figures other than the protocol's health factor are estimates.`;
+}
+
+export function alertEmail(alerts, links, { checkedAt = null } = {}) {
   const rank = { danger: 2, warning: 1, ok: 0 };
   const sorted = [...alerts].sort((a, b) => rank[b.level] - rank[a.level]);
   const top = sorted[0];
@@ -114,8 +121,16 @@ ${a.url ? `<div style="margin-top:8px"><a href="${esc(a.url)}" style="color:#1f9
     .join('');
   return {
     subject: `${top.title}${more}`,
-    html: layout({ heading: top.level === 'danger' ? 'Action may be needed' : 'Heads up', intro: '', bodyHtml: items, footerHtml: standardFooter(links) }),
-    text: sorted.map((a) => `${a.title}\n${a.message}${a.url ? `\n${a.url}` : ''}`).join('\n\n') + `\n\nManage alerts: ${links.manage}\nPause all emails: ${links.pause}`,
+    html: layout({
+      heading: top.level === 'danger' ? 'Action may be needed' : 'Heads up',
+      intro: '',
+      bodyHtml: items + (checkedAt ? `<p style="color:#6b7684;font-size:12.5px;line-height:1.5;margin:4px 0 0">${esc(checkNote(checkedAt))}</p>` : ''),
+      footerHtml: standardFooter(links),
+    }),
+    text:
+      sorted.map((a) => `${a.title}\n${a.message}${a.url ? `\n${a.url}` : ''}`).join('\n\n') +
+      (checkedAt ? `\n\n${checkNote(checkedAt)}` : '') +
+      `\n\nManage alerts: ${links.manage}\nPause all emails: ${links.pause}`,
     headers: listHeaders(links),
   };
 }

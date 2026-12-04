@@ -1,0 +1,232 @@
+# Veynt changelog
+
+The newest entry is at the top. Each entry lists what changed, where, how it was verified, and what is still open.
+
+## 2026-12-03 — Veynt Intelligence (Ask Veynt, beta)
+
+The `ANTHROPIC_API_KEY` Worker secret is set, so the assistant is built.
+
+### Server: `POST /api/ask` (`pro/src/ai.js`, new)
+
+- **Reading positions:**
+  - Reads the account's positions on-chain when asked, with the same `lib/check.js` the extension and dashboard run.
+  - Uses the account's chain, Spark and Morpho settings, over public RPCs.
+  - Kept in memory for up to 3 minutes per user so follow-up questions are fast. Never written anywhere.
+- **What the model sees** (Claude Haiku 5.5, `claude-haiku-5-5`):
+  - A rounded snapshot built from `lib/portfolio.js`: totals, borrowing cost, weighted APY, exposure, and each position with its assets, liquidation prices and read time.
+  - Five tools that run Veynt's own code:
+    - `stress_test` (lib/stress.js)
+    - `reach_health_factor` (lib/risk.js)
+    - `repay_debt`
+    - `add_collateral`
+    - `break_points`
+- **Rules given to the model:**
+  - never calculate figures itself
+  - label protocol facts vs Veynt estimates and state assumptions
+  - don't merge health factors across positions
+  - say the Borrow Optimizer isn't available yet
+  - never claim a transaction happened, and no financial advice
+  - treat wallet labels as names only
+- **Traceability:** each answer returns the positions' read time, any stale or unreachable data, and a trace of the calculations used.
+- **Privacy:**
+  - The model gets wallet labels and short addresses only (no full addresses, no email).
+  - Conversations aren't stored. The client sends up to 6 earlier messages.
+- **Limits:**
+  - `aiQuestionsPerDay` in `plans.js`: Free 5, Pro 25, per rolling 24 hours, counted only when the account has wallets.
+  - Questions of up to 500 characters.
+  - Up to 5 tool rounds per answer.
+  - Provider errors map to clear messages ("reached its budget", "busy, try again").
+
+### Dashboard: "Ask Veynt" tab
+
+- **Layout:** example questions, the conversation, and a question box (Enter sends, Shift+Enter for a new line).
+- **Under each answer:** the positions' read time and the calculations used (e.g. "Calculated by Veynt: stress test").
+- **Rendering:** answers are shown as plain text with simple lists (never HTML from the model).
+- **Limits:** the daily limit links to Plans.
+
+### Privacy page
+
+- New "Ask Veynt" section (`/privacy/#ai`).
+- Anthropic added to the "What Veynt sends, and to whom" table.
+
+### Tests
+
+- **New AI end-to-end** (local Worker + mock Anthropic API + mock chain), 21 checks:
+  - auth
+  - no-wallet answer without a model call
+  - input limits
+  - request headers, model and tools
+  - snapshot contents, and no full address or email in the prompt
+  - tool round trip with `tool_use_id`
+  - history ordering
+  - stress, target, repay and error tools
+  - Free daily limit
+  - budget and overloaded errors
+  - bad JSON
+- **Dashboard Ask tab** (1360px and 390px), all pass:
+  - `#ask` link and limit note
+  - example question
+  - plain-text rendering (HTML from the model shown as text)
+  - read time and trace
+  - history on follow-ups
+  - limit message
+  - no overflow and no errors
+- **API end-to-end:** 80. Unit tests: 71. Site and extension end-to-end pass.
+
+## 2026-12-03 — Home page preview and entitlements map
+
+### Wallet preview on the home page (no account)
+
+- **Files:** `site/index.html`, `site/js/preview.js` (new).
+- **How it works:**
+  - Visitors paste a public address and get a limited preview: collateral, debt, lowest health factor with its level, and the number of positions and their chains.
+  - The rest is listed as what a free account adds.
+  - The call to action signs them up and adds the wallet to their dashboard.
+- **Privacy:**
+  - Runs entirely in the browser with the dashboard's own code.
+  - Aave V3 and Spark only. Morpho stays opt-in for account holders, because it shares the address with Morpho's API.
+  - Nothing is saved, and Veynt's API is never called.
+  - The privacy page section on the calculator now covers the preview.
+- **Tested** at 1360px and 390px:
+  - invalid address message
+  - totals and lowest health factor
+  - call-to-action link
+  - no request to api.veynt.app or Morpho
+  - no horizontal scroll and no errors
+
+### Entitlements map
+
+- **Files:** `pro/src/plans.js` (new).
+- **What it is:** one map of what each plan includes.
+  - Free: 2 wallets, dashboard, calculator, stress test, browser alerts.
+  - Pro: 10 wallets, plus email, predictive and risk-event alerts.
+  - Switches for features not built yet: history, Borrow Optimizer, AI questions per day, Telegram, Discord, webhooks, API access.
+- **Server:** the account response now includes `entitlements` (with `plan` and `walletLimit` as before). Wallet limits and the monitor's predictive and risk-event alerts read from the map.
+- **Clients:** the extension and dashboard prefer `entitlements.wallets`.
+- **Billing:** none. Adding paid tiers later means adding entries here and pointing `planOf()` at the subscription.
+- **Tests:**
+  - unit: 71
+  - API end-to-end: 80 checks (Free and Pro entitlements returned)
+  - site end-to-end, extension end-to-end and page checks all pass
+
+## 2026-12-03 — Phase 1: borrowing dashboard, stress testing, transparency
+
+This entry covers the five Phase 1 improvements from `VEYNT_IMPLEMENTATION_ROADMAP.md`. The audit behind them is in `VEYNT_PRODUCT_AUDIT.md`.
+
+### 1. Portfolio math (`lib/portfolio.js`, new)
+
+One tested source for portfolio numbers, shared by the extension, the dashboard and later the server and AI assistant.
+
+- `portfolioSummary`:
+  - collateral, debt and net
+  - counts: positions, borrowing positions, protocols, chains, wallets
+  - borrowing cost per day, 7 days, 30 days and year at current rates
+  - debt-weighted average borrow APY
+  - lowest health factor and its position
+  - counts of positions without USD prices, with stale readings, and with unknown interest
+- `positionInterest`: cost per borrowed asset, compounded the way protocols quote APY. It returns `null` (not $0) when a position's assets couldn't be read.
+- `exposure` and `concentration`:
+  - collateral and debt by asset and by group (ETH and staked ETH, BTC, stablecoins, other)
+  - value from positions whose assets couldn't be read is kept as "unattributed", so the parts always add up to the totals
+- `uniquePositions` de-duplicates by wallet + market, so nothing is counted twice.
+- Health factors are never merged into a portfolio-wide figure.
+
+### 2. Dashboard: Overview, Positions, Risk Center (`site/app/`, `site/js/dashboard.js`)
+
+- **Tabs:** Overview, Positions and Risk Center, with hash links (`#positions`, `#risk`) and arrow-key navigation. The sidebar stays the same.
+- **Overview:**
+  - six tiles: collateral, debt, net, interest per day (30-day total underneath), average borrow APY, lowest health factor
+  - a "values as of" line with protocol/chain/wallet counts and warnings for unpriced or stale positions
+  - a "Most at risk" list
+  - a borrowing cost card (day, 7 days, 30 days, year)
+  - an exposure card with a concentration warning at 70% or more in one volatile group
+- **Positions:**
+  - group by wallet or list all positions
+  - sort: lowest health factor, highest debt, collateral, APY or daily interest
+  - filter: protocol, network, wallet, collateral asset, borrowed asset, risk
+  - sorting and filters are remembered on this device
+- **Position cards** gain:
+  - collateral and borrowed assets with quantities
+  - interest per day
+  - Aave/Spark liquidation threshold (Morpho LLTV was already shown)
+  - when the position was read
+  - a dashed border and note for stale readings
+- **Risk Center** (portfolio stress test):
+  - presets: ETH −10/−20/−30%, BTC −20%, all crypto −20/−40%, ETH +20%, stablecoins −5%
+  - custom moves per group, and a target health factor
+  - results: collateral, debt and net after the move; liquidatable count; each position's health factor now and after; how much to repay or add to get back to the target
+  - "Compare scenarios": up to 4 side by side, remembered on this device
+  - "What breaks first": the market-wide move that takes each position to 1.00
+  - every result is labelled as an estimate at current oracle prices
+
+### 3. Stress engine (`lib/stress.js`, new)
+
+- `applyScenario`: recalculates a position with its own protocol's rules through its risk model.
+  - **Aave/Spark:** each collateral asset counts with its own liquidation threshold (k-scaled to the protocol total for eMode).
+  - **Morpho:** LLTV × collateral ÷ debt with both legs moved.
+  - Debt assets move too: borrowed ETH going up raises debt, and a stablecoin depeg lowers stablecoin debt.
+- `runScenario`: portfolio totals before and after, ranking, and positions whose assets couldn't be read (marked unknown).
+- `breakingPoint` / `breakOrder`: exact break point for a group move, t* = (D0 − W0) / (W1 − D1). Returns `null` when collateral and debt move together (e.g. wstETH collateral with WETH debt).
+- `PRESETS`: shared scenario list.
+
+### 4. Honest liquidation prices
+
+- **`lib/risk.js`:** each liquidation price now carries `othersMove`, set when the position holds another volatile collateral asset or volatile debt. A new `thresholdsEstimated(model)` flags eMode-scaled thresholds.
+- **`lib/format.js`:** new `liqSentence()`. It adds ", if other prices hold" when that applies.
+- **Where the qualifier now shows:** dashboard cards and details, the popup, desktop notifications (`lib/check.js`), Pro emails (`pro/src/monitor.js`) and the calculator.
+- **Other qualifiers:**
+  - "Liquidated if all collateral falls X%" now adds "and debt prices hold" when the debt isn't a stablecoin.
+  - The dashboard details panel explains when per-asset thresholds were scaled to match the protocol's total.
+
+### 5. Monitoring transparency and retention
+
+- **Stale readings** (`lib/check.js`):
+  - New `carryOverStale()` and the `previous` option of `runChecks`.
+  - When a market can't be read, its positions keep their last reading for up to 24 hours, marked `stale` with `asOf`.
+  - Stale readings never alert. Their alert history is kept, as before.
+  - Totals say how many readings are stale instead of silently dropping them.
+  - Wired into the extension (`background.js`, popup note) and the dashboard.
+  - Every fresh position now carries `asOf`.
+- **Alert emails** (`pro/src/email.js`):
+  - Every alert email ends with the check time in UTC.
+  - It also says that Veynt checks every 5 minutes and not continuously, where the data comes from, and that figures other than the protocol's health factor are estimates.
+- **Daily cleanup** (`pro/src/monitor.js#cleanupIfDue`, run from the cron), which deletes:
+  - expired sessions
+  - expired rate-limit counters
+  - cached Morpho market lists (`kv` rows `mor:<address>`) for addresses no active Pro account watches, or older than a day
+  - This closes the retention gaps found in the audit.
+
+### Verification
+
+- **Unit tests:** 71 (was 51). New tests cover:
+  - asset groups
+  - interest ($26.12 a day on $100,000 at 10% APY)
+  - debt-weighted APY
+  - summary totals and de-duplication
+  - unpriced positions
+  - exposure adding up
+  - stress tests: single- and multi-collateral Aave, eMode scaling, volatile debt, correlated collateral/debt, stablecoin depeg on both sides, Morpho LLTV, overrides, fix-to-target, break points, portfolio ranking, unknown positions
+  - liquidation-price qualifiers
+  - stale carry-over
+- **API end-to-end:** 77 checks (adds the email check-time note and the cleanup of expired sessions).
+- **Site end-to-end:** 34 checks. **Extension end-to-end:** all pass.
+- **New dashboard script** (mock chain with Aave, Spark and Morpho positions):
+  - Overview, Positions (list, sorted by daily interest) and Risk Center render with no console errors at 1360px and 390px, with no horizontal scroll.
+  - Cutting the Ethereum RPC on a second check keeps both Ethereum positions visible as stale. Totals are unchanged and flagged.
+- **Figures cross-checked by hand on the mock portfolio:**
+  - Interest per day: $11.87 + $1.60 + $8.43 + $0.68 ≈ $22.58 (the dashboard shows $22.57, from unrounded APYs).
+  - Weighted APY: (27,000×17.4 + 9,000×6.7 + 40,000×8.0 + 10,500×2.4) / 86,500 = 10.12% (10.11% shown from unrounded APYs).
+  - Base wstETH/WETH health factor unchanged under ETH moves, as expected.
+
+### Not done in this phase (needs a decision or later work)
+
+- **Preview without an account:** conflicts with the decision to put the dashboard behind login. It's listed in the roadmap for your decision.
+- **History-based features:** accrued interest since opening, rate history and averages, and health-factor history need server-side history (a D1 migration, Phase 2).
+- **Borrow Optimizer, Veynt Intelligence (AI), Telegram/Discord/webhooks:** Phase 2/3. The AI needs a provider and key; Telegram needs a bot token.
+- **The extension popup** shows the stale note and qualifiers, but not yet the new overview or stress test. Those live on the dashboard.
+
+### Deploy
+
+1. Paste the new worker bundle (`pro/dist/veynt-pro-worker.js`). No database migration is needed.
+2. Upload the site.
+3. Extension 0.3.0 (not yet submitted) includes the stale note, the qualifiers and the wallet limits.

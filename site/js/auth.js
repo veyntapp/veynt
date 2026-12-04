@@ -30,6 +30,14 @@ for (const t of document.querySelectorAll('.pw-toggle')) {
 
 // Keep ?next= and the typed email when switching between log in, sign up and forgot
 const q = new URLSearchParams(location.search);
+
+// Sent here from a signed-in-only page: say what the account unlocks
+const lede = document.querySelector('main .lede');
+const goingTo = q.get('next') || '';
+if (lede && (page === 'login' || page === 'signup')) {
+  if (goingTo.startsWith('/calculator/')) lede.textContent = page === 'login' ? 'Log in to use the liquidation calculator.' : 'Create a free account to use the liquidation calculator.';
+  else if (goingTo.startsWith('/app/') && page === 'login' && q.has('next')) lede.textContent = 'Log in to open your dashboard. Your wallets and settings are waiting.';
+}
 const carry = (href) => {
   const u = new URL(href, location.origin);
   if (q.get('next')) u.searchParams.set('next', q.get('next'));

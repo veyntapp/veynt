@@ -12,7 +12,9 @@ It reuses the extension's own code in `../lib` for every on-chain read and all o
 
 | | |
 | --- | --- |
-| `src/index.js` | API: accounts (`/api/auth/*`, `/api/account`), email confirm, Pro manage links, pause, and the cron entry |
+| `src/index.js` | API: accounts (`/api/auth/*`, `/api/account`), `/api/ask`, email confirm, Pro manage links, pause, and the cron entry |
+| `src/plans.js` | Plans and entitlements (wallet limits, alert kinds, AI questions per day, switches for features not built yet) |
+| `src/ai.js` | Veynt Intelligence (`POST /api/ask`): reads the account's positions on-chain, runs Veynt's calculations as tools, and has Claude (Anthropic API) explain them |
 | `src/auth.js` | Password hashing (PBKDF2-SHA256, 100k rounds), sessions, synced settings validation |
 | `src/monitor.js` | The 5-minute check and alert decisions |
 | `src/email.js` | Resend API and email templates |
@@ -28,7 +30,7 @@ Passwords are stored only as salted PBKDF2 hashes. Session, confirmation and res
 1. Cloudflare **Workers Paid** plan is needed: the free plan allows 10 ms of CPU per cron run.
 2. Create the D1 database `veynt-pro` and run `schema.sql` (fresh install), or run `migrations/0002_accounts.sql` once on a database from the Pro beta.
 3. `npx wrangler deploy` (or paste `dist/veynt-pro-worker.js` into a dashboard Worker, then add a D1 binding named `DB`, a cron trigger `*/5 * * * *` and the custom domain `api.veynt.app`).
-4. Secrets: `TOKEN_SECRET` (random, 32+ characters) and `RESEND_API_KEY` (Resend, with veynt.app verified as a sending domain).
+4. Secrets: `TOKEN_SECRET` (random, 32+ characters), `RESEND_API_KEY` (Resend, with veynt.app verified as a sending domain) and, for Ask Veynt, `ANTHROPIC_API_KEY` (Claude Console; set a monthly spend limit there). Optional variable `AI_MODEL` (default `claude-haiku-5-5`).
 5. Optional secrets for steadier reads: `RPC_ETHEREUM`, `RPC_ARBITRUM`, `RPC_BASE`, `RPC_OPTIMISM`, `RPC_POLYGON`.
 
 Check `https://api.veynt.app/api/health` after the first run.

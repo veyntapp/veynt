@@ -75,6 +75,7 @@
       .contact .btn { width: 100%; justify-content: center; }
     }
   </style>
+  <link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
   <header>
@@ -91,13 +92,10 @@
       </a>
       <nav aria-label="Main">
         <ul>
-          <li class="hide-sm"><a href="/">Home</a></li>
           <li><a href="/app/">Dashboard</a></li>
-          <li><a href="/calculator/">Calculator</a></li>
-          <li><a href="/pro/">Pro</a></li>
-          <li class="hide-sm"><a href="/support/" aria-current="page">Support</a></li>
-          <li class="hide-sm"><a href="/privacy/">Privacy</a></li>
-          <li class="hide-sm"><a href="/login/" data-nav-login>Log in</a></li>
+          <li class="nav-calc"><a href="/calculator/">Calculator</a></li>
+          <li><a href="/plans/">Plans</a></li>
+          <li><a class="nav-login" href="/login/" data-nav-login>Log in</a></li>
         </ul>
       </nav>
     </div>
@@ -106,7 +104,7 @@
   <main>
     <div class="wrap">
       <h1>Support</h1>
-      <p class="lede">Help with setting up Veynt and fixing common problems.</p>
+      <p class="lede">Getting started, common questions and fixes for common problems.</p>
 
       <div class="contact">
         <div>
@@ -118,13 +116,51 @@
 
       <h2 id="start">Getting started</h2>
       <ol>
-        <li>Install Veynt from the <a href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">Chrome Web Store</a>. It's free.</li>
-        <li>Click the puzzle-piece icon in Chrome's toolbar and pin <strong>Veynt</strong> so it's always visible.</li>
-        <li>Click the Veynt icon and create a free account (email and password), or log in if you already have one. The same account works on the <a href="/app/">web dashboard</a>.</li>
-        <li>Paste a public wallet address (it starts with <code>0x</code>), add a label if you like, and click <strong>Add</strong>.</li>
-        <li>Veynt shows your Aave V3 and Spark positions within a few seconds, then checks again every 5 minutes. Using Morpho? Turn it on under <strong>Settings → Protocols</strong>.</li>
-        <li>Open <strong>Settings</strong> (the gear icon) and click <strong>Send test alert</strong> to make sure notifications reach you.</li>
+        <li><a href="/signup/">Create a free account</a> with your email and a password.</li>
+        <li>Open the <a href="/app/">dashboard</a>, paste a public wallet address (it starts with <code>0x</code>), add a label if you like, and click <strong>Add wallet</strong>. Your Aave V3 and Spark positions show up within a few seconds. Using Morpho? Turn it on under <strong>Settings → Protocols</strong>.</li>
+        <li>For alerts while you're away, confirm your email and switch on <strong>email alerts</strong> on the dashboard (see <a href="/plans/">Plans</a>).</li>
+        <li>For desktop alerts, install the <a href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">Chrome extension</a>, pin it (puzzle-piece icon → pin <strong>Veynt</strong>) and log in with the same account. Your wallets are already there. Open <strong>Settings</strong> and click <strong>Send test alert</strong> to make sure notifications reach you.</li>
       </ol>
+
+      <h2 id="faq">Common questions</h2>
+      <div class="faq">
+        <details>
+          <summary>Is Veynt free?</summary>
+          <div class="body">
+            <p>Yes. The Free plan covers the web dashboard, the calculator and the Chrome extension for 2 wallets. Veynt Pro adds 24/7 email alerts and up to 10 wallets, and is free during the beta. See <a href="/plans/">Plans</a>. You need a free account (email and password) so your wallets follow you everywhere.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Do I need the Chrome extension?</summary>
+          <div class="body">
+            <p>No. The <a href="/app/">web dashboard</a> shows your positions, liquidation prices and what-if tools in any browser, including on your phone, and email alerts work on their own. The <a href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">extension</a> adds desktop alerts and a toolbar badge while Chrome is open.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Does it work when my browser is closed?</summary>
+          <div class="body">
+            <p>The dashboard checks while the page is open, and the extension while Chrome is open. For alerts when your browser is closed, turn on email alerts (Veynt Pro): our server checks your positions every 5 minutes and emails you. Either way, don't rely on Veynt as your only safeguard for large positions.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Which protocols and chains does it support?</summary>
+          <div class="body">
+            <p>Aave V3 core markets on Ethereum, Arbitrum, Base, Optimism and Polygon, Spark on Ethereum, and Morpho on all five chains (Morpho is opt-in, since finding your markets uses Morpho's API). Using something else? Tell us.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Where does the data come from?</summary>
+          <div class="body">
+            <p>Positions are read directly from each protocol's smart contracts through public blockchain nodes (or your own). It's the same health factor the protocol's app shows. Prices come from DefiLlama. The code is open source: <a href="https://github.com/veyntapp/veynt">github.com/veyntapp/veynt</a>.</p>
+          </div>
+        </details>
+        <details>
+          <summary>Is this financial advice?</summary>
+          <div class="body">
+            <p>No. Veynt shows public data and alerts you when it crosses levels you choose. What you do next is up to you.</p>
+          </div>
+        </details>
+      </div>
 
       <h2 id="problems">Fixing common problems</h2>
       <div class="faq">
@@ -210,18 +246,34 @@
     </div>
   </main>
 
-  <footer>
+  <footer class="foot">
     <div class="wrap">
-      <span>© 2026 Veynt · Not financial advice.</span>
-      <div class="links">
-        <a href="/">Home</a>
-        <a href="/app/">Dashboard</a>
-        <a href="/calculator/">Calculator</a>
-        <a href="/support/">Support</a>
-        <a href="/privacy/">Privacy</a>
-        <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
-        <a href="mailto:veyntapp@gmail.com">veyntapp@gmail.com</a>
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="foot-logo" href="/">VEYNT</a>
+          <p>Read-only liquidation alerts for Aave, Spark and Morpho. No wallet connection, no keys.</p>
+        </div>
+        <nav class="foot-col" aria-label="Product">
+          <h2>Product</h2>
+          <a href="/app/">Dashboard</a>
+          <a href="/calculator/">Calculator</a>
+          <a href="/plans/">Plans</a>
+          <a href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">Chrome extension</a>
+        </nav>
+        <nav class="foot-col" aria-label="Help">
+          <h2>Help</h2>
+          <a href="/support/#faq">FAQ</a>
+          <a href="/#safety">Safety</a>
+          <a href="/support/">Support</a>
+        </nav>
+        <nav class="foot-col" aria-label="Company">
+          <h2>Company</h2>
+          <a href="/privacy/">Privacy</a>
+          <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
+          <a href="mailto:veyntapp@gmail.com">Contact</a>
+        </nav>
       </div>
+      <p class="foot-legal">© 2026 Veynt · Veynt shows public data and alerts. It is not financial advice.</p>
     </div>
   </footer>
   <script type="module">import { updateNav } from '/js/account.js'; updateNav();</script>

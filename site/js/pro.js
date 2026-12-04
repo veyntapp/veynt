@@ -1,6 +1,6 @@
 // Veynt Pro pages: signup (/pro/) and manage (/pro/manage/). Talks to the Veynt Pro API.
 const API = 'https://api.veynt.app';
-const MAX_WALLETS = 5;
+const MAX_WALLETS = 10; // Veynt Pro; the server applies each account's plan
 const $ = (id) => document.getElementById(id);
 const isAddress = (s) => /^0x[0-9a-fA-F]{40}$/.test((s || '').trim());
 

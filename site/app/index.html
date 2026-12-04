@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <script>/* Signed-in only: send visitors without a session to the login page before anything renders */(function(){try{var s=JSON.parse(localStorage.getItem('veynt.session')||'null');if(s&&/^vs_[0-9a-f]{64}$/.test(s.token))return}catch(e){}location.replace('/login/?next='+encodeURIComponent(location.pathname+location.search+location.hash))})()</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Veynt Dashboard — Aave, Spark & Morpho positions in one place</title>
   <meta name="description" content="Watch your Aave V3, Spark and Morpho positions across Ethereum, Arbitrum, Base, Optimism and Polygon: health factors, liquidation prices, borrow rates and stablecoin pegs. Free, read-only, runs in your browser.">
@@ -17,6 +18,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
   <link rel="stylesheet" href="/app/app.css">
+  <link rel="stylesheet" href="/css/site.css">
 </head>
 <body>
   <header class="site">
@@ -33,11 +35,9 @@
       </a>
       <nav aria-label="Main">
         <ul>
-          <li class="hide-sm"><a href="/">Home</a></li>
           <li><a href="/app/" aria-current="page">Dashboard</a></li>
-          <li><a href="/calculator/">Calculator</a></li>
-          <li><a href="/pro/">Pro</a></li>
-          <li class="hide-sm"><a href="/support/">Support</a></li>
+          <li class="nav-calc"><a href="/calculator/">Calculator</a></li>
+          <li><a href="/plans/">Plans</a></li>
         </ul>
       </nav>
     </div>
@@ -65,11 +65,30 @@
 
       <div id="banner"></div>
 
-      <section class="summary" id="summary" aria-label="Summary"></section>
+      <div class="views" role="tablist" aria-label="Dashboard views">
+        <button type="button" role="tab" id="tab-overview" data-view="overview" aria-controls="view-overview">Overview</button>
+        <button type="button" role="tab" id="tab-positions" data-view="positions" aria-controls="view-positions">Positions</button>
+        <button type="button" role="tab" id="tab-risk" data-view="risk" aria-controls="view-risk">Risk Center</button>
+        <button type="button" role="tab" id="tab-ask" data-view="ask" aria-controls="view-ask">Ask Veynt <span class="beta">Beta</span></button>
+      </div>
 
       <div class="layout">
         <div class="col-main">
-          <div id="wallets"></div>
+          <section id="view-overview" role="tabpanel" aria-labelledby="tab-overview">
+            <div class="summary" id="summary" aria-label="Portfolio summary"></div>
+            <p class="as-of" id="as-of"></p>
+            <div id="overview"></div>
+          </section>
+          <section id="view-positions" role="tabpanel" aria-labelledby="tab-positions" hidden>
+            <div id="toolbar"></div>
+            <div id="wallets"></div>
+          </section>
+          <section id="view-risk" role="tabpanel" aria-labelledby="tab-risk" hidden>
+            <div id="risk"></div>
+          </section>
+          <section id="view-ask" role="tabpanel" aria-labelledby="tab-ask" hidden>
+            <div id="ask"></div>
+          </section>
         </div>
 
         <aside class="col-side">
@@ -170,6 +189,7 @@
         <section id="account-section">
           <h3>Account</h3>
           <p class="acct-line"><span id="acct-email"></span> · <span id="acct-verified"></span> <button type="button" class="link-btn" id="acct-resend">Resend confirmation</button></p>
+          <p class="acct-line muted" id="acct-plan"></p>
           <p class="muted">Your wallets and the settings above are saved to your account and shared with the Veynt extension. RPC links and notification choices stay on this device.</p>
           <div class="grid">
             <label>Current password <input type="password" id="pw-current" autocomplete="current-password"></label>
@@ -199,17 +219,34 @@
     </form>
   </dialog>
 
-  <footer class="site">
+  <footer class="foot">
     <div class="wrap">
-      <span>© 2026 Veynt · Not financial advice.</span>
-      <div class="links">
-        <a href="/">Home</a>
-        <a href="/app/">Dashboard</a>
-        <a href="/calculator/">Calculator</a>
-        <a href="/support/">Support</a>
-        <a href="/privacy/">Privacy</a>
-        <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="foot-logo" href="/">VEYNT</a>
+          <p>Read-only liquidation alerts for Aave, Spark and Morpho. No wallet connection, no keys.</p>
+        </div>
+        <nav class="foot-col" aria-label="Product">
+          <h2>Product</h2>
+          <a href="/app/">Dashboard</a>
+          <a href="/calculator/">Calculator</a>
+          <a href="/plans/">Plans</a>
+          <a href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">Chrome extension</a>
+        </nav>
+        <nav class="foot-col" aria-label="Help">
+          <h2>Help</h2>
+          <a href="/support/#faq">FAQ</a>
+          <a href="/#safety">Safety</a>
+          <a href="/support/">Support</a>
+        </nav>
+        <nav class="foot-col" aria-label="Company">
+          <h2>Company</h2>
+          <a href="/privacy/">Privacy</a>
+          <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
+          <a href="mailto:veyntapp@gmail.com">Contact</a>
+        </nav>
       </div>
+      <p class="foot-legal">© 2026 Veynt · Veynt shows public data and alerts. It is not financial advice.</p>
     </div>
   </footer>
 

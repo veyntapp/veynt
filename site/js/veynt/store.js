@@ -2,7 +2,13 @@
 
 import { CHAINS } from './chains.js';
 
-export const MAX_WALLETS = 5;
+// Wallets per plan (the Veynt server enforces these): Free 2, Pro 10. The account says which applies.
+export const MAX_WALLETS = 10;
+export const FREE_WALLETS = 2;
+export const PRO_WALLETS = 10;
+export const PLANS_URL = 'https://veynt.app/plans/';
+/** How many wallets this account may watch: from the server, or the Free limit until it has said. */
+export const walletLimitOf = (info) => Math.min(MAX_WALLETS, Number(info?.entitlements?.wallets ?? info?.walletLimit) || FREE_WALLETS);
 
 export const DEFAULT_SETTINGS = {
   warnHF: 1.5,

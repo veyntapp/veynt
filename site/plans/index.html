@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0f14">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icon32.png">
+  <link rel="apple-touch-icon" href="/assets/icon128.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="/pro/pro.css">
+  <style>
+    .plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 8px 0 18px; }
+    .plan { display: flex; flex-direction: column; padding: 28px; }
+    .plan.featured { border-color: rgba(61, 220, 151, 0.55); box-shadow: 0 0 0 1px rgba(61, 220, 151, 0.18), 0 20px 50px rgba(0, 0, 0, 0.35); }
+    .plan-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+    .plan h2 { font-size: 24px; }
+    .plan .tag { margin: 0; }
+    .plan .who { color: var(--body); font-size: 15px; min-height: 48px; }
+    .price { display: flex; align-items: baseline; gap: 8px; margin: 18px 0 4px; }
+    .price strong { font-family: "Space Grotesk", Inter, sans-serif; font-size: 44px; letter-spacing: -0.02em; line-height: 1; }
+    .price span { color: var(--muted); font-size: 15px; }
+    .price-note { color: var(--muted); font-size: 13.5px; min-height: 21px; }
+    .plan ul { list-style: none; padding: 0; margin: 22px 0 26px; display: grid; gap: 11px; }
+    .plan li { display: flex; gap: 10px; align-items: flex-start; color: var(--body); font-size: 15px; }
+    .plan li svg { flex: none; margin-top: 4px; }
+    .plan li strong { color: var(--text); font-weight: 600; }
+    .plan .btn { margin-top: auto; width: 100%; }
+    .later { color: var(--muted); font-size: 14.5px; text-align: center; margin-bottom: 8px; }
+    @media (max-width: 720px) { .plans { grid-template-columns: minmax(0, 1fr); } .plan .who { min-height: 0; } }
+  </style>
+  <title>Plans — Veynt</title>
+  <meta name="description" content="Veynt plans: Free (2 wallets on the dashboard, calculator and Chrome extension) and Pro (up to 10 wallets with 24/7 email alerts, predictive warnings and protocol risk events, free during the beta).">
+  <link rel="canonical" href="https://veynt.app/plans/">
+  <meta property="og:title" content="Veynt plans">
+  <meta property="og:description" content="Start free. Add 24/7 email alerts with Veynt Pro, free during the beta.">
+  <meta property="og:url" content="https://veynt.app/plans/">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Veynt home">
+        <svg width="34" height="34" viewBox="0 0 100 100" aria-hidden="true">
+          <rect width="100" height="100" rx="22" fill="#121821"/>
+          <path d="M37 19.1 A17 17 0 0 0 37 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <path d="M63 19.1 A17 17 0 0 1 63 40.9" fill="none" stroke="#3ddc97" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+          <circle cx="50" cy="30" r="7" fill="#3ddc97"/>
+          <path d="M22 50 L50 86 L78 50" fill="none" stroke="#3ddc97" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>VEYNT</span>
+      </a>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="/app/">Dashboard</a></li>
+          <li class="nav-calc"><a href="/calculator/">Calculator</a></li>
+          <li><a href="/plans/" aria-current="page">Plans</a></li>
+          <li><a class="nav-login" href="/login/" data-nav-login>Log in</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <p class="eyebrow">Plans</p>
+      <h1>Start free. Upgrade when you need it.</h1>
+      <p class="lede">Every plan is read-only: Veynt never asks for keys, signatures or a wallet connection. One account works on the dashboard, the calculator and the extension.</p>
+
+      <div class="plans">
+        <div class="card plan">
+          <div class="plan-top"><h2>Free</h2></div>
+          <p class="who">For keeping an eye on your positions while you're at your computer.</p>
+          <div class="price"><strong>$0</strong><span>forever</span></div>
+          <p class="price-note"></p>
+          <ul>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>2 wallets</strong> on Aave, Spark and Morpho, 5 chains</span></li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Web dashboard</strong> on any device, with liquidation prices and what-if tools</span></li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Liquidation calculator</strong> for any address</span></li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Chrome extension</strong> with desktop alerts and a toolbar badge</span></li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Health factor, stablecoin depeg and borrow rate alerts</span></li>
+          </ul>
+          <a class="btn" id="cta-free" href="/signup/?next=/app/">Create a free account</a>
+        </div>
+        <div class="card plan featured">
+          <div class="plan-top"><h2>Pro</h2><span class="tag">Beta</span></div>
+          <p class="who">For alerts that never sleep, with warnings before the drop.</p>
+          <div class="price"><strong>$0</strong><span>during the beta</span></div>
+          <p class="price-note">Spots are limited. If it's full, you join the waitlist.</p>
+          <ul>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Everything in Free</strong>, for <strong>up to 10 wallets</strong></span></li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Email alerts 24/7</strong>, checked every 5 minutes from our server, even when your computer is off</span></li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Time to liquidation at the current price trend</span></li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Market price vs the protocol's price feed, and interest wearing down your margin</span></li>
+            <li><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#3ddc97" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Liquidation threshold or LTV cuts, and markets paused or frozen</span></li>
+          </ul>
+          <a class="btn btn-primary" id="cta-main" href="/signup/?next=/app/">Get Pro free</a>
+        </div>
+      </div>
+      <p class="later">More plans are on the way. Beta members hear first, and nothing is ever charged unless you choose to subscribe.</p>
+
+      <section class="section">
+        <h2>Questions</h2>
+        <details><summary>Is Pro free?</summary><p>Yes, during the beta. If Pro becomes paid later, beta members hear about it first, and nothing is charged without you choosing to subscribe. You can delete your data at any time.</p></details>
+        <details><summary>How do I turn on Pro?</summary><p>Create a free account, add your wallets on the <a href="/app/">dashboard</a>, confirm your email, then switch on email alerts there. The same account works in the Veynt extension.</p></details>
+        <details><summary>What if the beta is full?</summary><p>You'll go on the waitlist and get an email the moment a spot opens. Until then you're on Free, with 2 wallets.</p></details>
+        <details><summary>What happens to my wallets if I leave Pro?</summary><p>You're back on Free. Nothing is deleted: the wallets you have keep being watched on the dashboard and in the extension, but you can't add new ones until you're down to 2.</p></details>
+        <details><summary>How fast are the alerts?</summary><p>Positions are checked every 5 minutes. Email delivery usually takes seconds, but alerts can be delayed or missed (provider outages, spam filters), so don't rely on Veynt as your only safeguard.</p></details>
+        <details><summary>What does Veynt store?</summary><p>Your account email and a hashed password, the public addresses you add with their labels, your alert settings and, with Pro, a short history of alerts sent (so you don't get repeats). Never keys, seed phrases or signatures. Details are in the <a href="/privacy/#pro">privacy policy</a>.</p></details>
+        <details><summary>Do I need the Chrome extension?</summary><p>No. Email alerts work on their own, and the <a href="/app/">web dashboard</a> shows your positions on any device. The free <a href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">extension</a> adds instant desktop alerts while your browser is open, with the same account.</p></details>
+        <details><summary>I joined the beta before accounts. What now?</summary><p>Your alerts keep running. To use the dashboard or extension, <a href="/forgot/">set a password</a> with the same email; your wallets and alert settings are already there.</p></details>
+      </section>
+    </div>
+  </main>
+  <footer class="foot">
+    <div class="wrap">
+      <div class="foot-grid">
+        <div class="foot-brand">
+          <a class="foot-logo" href="/">VEYNT</a>
+          <p>Read-only liquidation alerts for Aave, Spark and Morpho. No wallet connection, no keys.</p>
+        </div>
+        <nav class="foot-col" aria-label="Product">
+          <h2>Product</h2>
+          <a href="/app/">Dashboard</a>
+          <a href="/calculator/">Calculator</a>
+          <a href="/plans/">Plans</a>
+          <a href="https://chromewebstore.google.com/detail/hoflhjfjjkbmmaacnjjlpmfifknhlggf" target="_blank" rel="noopener">Chrome extension</a>
+        </nav>
+        <nav class="foot-col" aria-label="Help">
+          <h2>Help</h2>
+          <a href="/support/#faq">FAQ</a>
+          <a href="/#safety">Safety</a>
+          <a href="/support/">Support</a>
+        </nav>
+        <nav class="foot-col" aria-label="Company">
+          <h2>Company</h2>
+          <a href="/privacy/">Privacy</a>
+          <a href="https://github.com/veyntapp/veynt" rel="noopener">Open source</a>
+          <a href="mailto:veyntapp@gmail.com">Contact</a>
+        </nav>
+      </div>
+      <p class="foot-legal">© 2026 Veynt · Veynt shows public data and alerts. It is not financial advice.</p>
+    </div>
+  </footer>
+  <script type="module">
+    import { session, updateNav } from '/js/account.js';
+    // Links from older extension versions carry wallets after # (veynt.app/pro/#w=0x…, now redirected here); pass them to the dashboard
+    const w = new URLSearchParams(location.hash.slice(1)).get('w');
+    const next = '/app/' + (w ? '#w=' + w : '');
+    const main = document.getElementById('cta-main');
+    const free = document.getElementById('cta-free');
+    if (session()) {
+      main.textContent = 'Turn on email alerts';
+      main.href = next;
+      free.textContent = 'Open your dashboard';
+      free.href = next;
+    } else {
+      main.href = free.href = '/signup/?next=' + encodeURIComponent(next);
+    }
+    updateNav();
+  </script>
+</body>
+</html>

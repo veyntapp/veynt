@@ -78,7 +78,19 @@ export function toReachTarget(model, assets, target) {
   };
 }
 
-/** Add liquidation prices to each non-stable asset of a position. */
+/**
+ * Add liquidation prices to each non-stable asset of a position.
+ * Each price assumes every other price stays where it is. `othersMove` says when that matters: the position
+ * holds another volatile collateral asset or volatile debt, so the real liquidation price depends on those too.
+ */
 export function withLiquidationPrices(model, assets) {
-  return assets.map((a) => ({ ...a, liq: isStable(a.symbol) ? null : liquidationPrice(model, a) }));
+  const volatile = (a) => !isStable(a.symbol) && ((a.collateral && a.suppliedUsd > 0.01) || a.borrowedUsd > 0.01);
+  return assets.map((a) => {
+    if (isStable(a.symbol)) return { ...a, liq: null };
+    const liq = liquidationPrice(model, a);
+    return { ...a, liq: liq && { ...liq, othersMove: assets.some((o) => o !== a && volatile(o)) } };
+  });
 }
+
+/** True when the per-asset thresholds were scaled to match the protocol's total (eMode and similar). */
+export const thresholdsEstimated = (model) => !!model && Math.abs(model.k - 1) > 0.005;

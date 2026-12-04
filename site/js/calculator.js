@@ -7,7 +7,7 @@ const MARKETS = aaveStyleMarkets({ chainsEnabled: {} }); // Aave V3 on 5 chains 
 import { getPosition, isAddress } from './veynt/aave.js';
 import { loadReserves, loadUserAssets } from './veynt/reserves.js';
 import { buildModel, withLiquidationPrices, hfAfterMove, toReachTarget } from './veynt/risk.js';
-import { session, updateNav } from './account.js';
+import { session, updateNav, requireAccount } from './account.js';
 
 const WARN_HF = 1.5;
 const DANGER_HF = 1.2;
@@ -58,6 +58,7 @@ function needsLogin(address) {
 
 async function check(address) {
   if (needsLogin(address)) return;
+  $('cta-dash').href = `/app/#w=${address}`;
   const btn = $('check-btn');
   const status = $('status');
   const results = $('results');
@@ -156,7 +157,7 @@ function positionCard(p) {
             ? el('div', { class: 'a-line' }, `Borrowed ${amt(a.borrowed)} · ${usd(a.borrowedUsd)} · `, el('span', { class: a.borrowApy >= 15 ? 'rate-hot' : '', text: `${a.borrowApy.toFixed(1)}% APY` }))
             : '',
           a.liq
-            ? el('div', { class: 'a-liq' }, `Liquidated if ${a.symbol} ${a.liq.direction === 'down' ? 'falls' : 'rises'} to `, el('strong', { text: price(a.liq.price) }), ` (${pct(a.liq.changePct)})`)
+            ? el('div', { class: 'a-liq' }, `Liquidated if ${a.symbol} ${a.liq.direction === 'down' ? 'falls' : 'rises'} to `, el('strong', { text: price(a.liq.price) }), ` (${pct(a.liq.changePct)})${a.liq.othersMove ? ', if other prices hold' : ''}`)
             : '',
         ),
       ),
@@ -279,6 +280,8 @@ $('check-form').addEventListener('submit', (e) => {
 for (const id of ['p-amount', 'p-price', 'p-lt', 'p-debt']) $(id).addEventListener('input', plan);
 $('p-asset').addEventListener('change', setAsset);
 
+// The page is for signed-in users: an expired or revoked session goes back to the login page.
+requireAccount().catch(() => {});
 updateNav();
 plan();
 loadPrices().then(setAsset);

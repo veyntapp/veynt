@@ -299,6 +299,190 @@ console.log('predict.js (Pro)');
     assert.deepEqual(walletsFrom({ wallets: [{ address: '0xabc', label: null }] }), [{ address: '0xabc', label: '' }]);
     assert.deepEqual(walletsFrom(null), []);
   });
+  const { walletLimitOf, FREE_WALLETS, PRO_WALLETS } = await import('../lib/store.js');
+  test('wallet limit comes from the account, Free until it says', () => {
+    assert.equal(FREE_WALLETS, 2);
+    assert.equal(PRO_WALLETS, 10);
+    assert.equal(walletLimitOf(null), 2);
+    assert.equal(walletLimitOf({ walletLimit: null }), 2);
+    assert.equal(walletLimitOf({ walletLimit: 10 }), 10);
+    assert.equal(walletLimitOf({ walletLimit: 999 }), 10);
+    assert.equal(walletLimitOf({ walletLimit: 2, entitlements: { wallets: 10 } }), 10, 'entitlements win');
+  });
+}
+
+// Portfolio math and stress testing
+{
+  const { assetGroup, interestFor, positionInterest, portfolioSummary, exposure, concentration, uniquePositions, assetsText } = await import('../lib/portfolio.js');
+  const { applyScenario, runScenario, breakingPoint, breakOrder, factorFor, PRESETS } = await import('../lib/stress.js');
+  const { buildModel, withLiquidationPrices } = await import('../lib/risk.js');
+  const { liqSentence } = await import('../lib/format.js');
+  const asset = (symbol, price, supplied, borrowed, ltPct, borrowApy = 0, collateral = supplied > 0) => ({
+    symbol, asset: '0x' + symbol, price, supplied, borrowed, suppliedUsd: supplied * price, borrowedUsd: borrowed * price, collateral, ltPct, borrowApy,
+  });
+  // A position as lib/check.js returns it, with the account figures the protocol would report
+  const pos = (chain, assets, extra = {}) => {
+    const collateralUsd = assets.reduce((s, a) => s + (a.collateral ? a.suppliedUsd : 0), 0);
+    const debtUsd = assets.reduce((s, a) => s + a.borrowedUsd, 0);
+    const lt = extra.ltPct ?? (collateralUsd > 0 ? assets.reduce((s, a) => s + (a.collateral ? a.suppliedUsd * a.ltPct : 0), 0) / collateralUsd : 0);
+    const model = buildModel(assets, { collateralUsd, liquidationThresholdPct: lt });
+    return {
+      chain, chainName: extra.chainName || 'Ethereum', protocol: extra.protocol || 'Aave V3', wallet: { address: extra.wallet || '0xaaa' },
+      collateralUsd, debtUsd, healthFactor: debtUsd > 0 ? (collateralUsd * lt) / 100 / debtUsd : null,
+      details: { assets: withLiquidationPrices(model, assets), model },
+    };
+  };
+  const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
+
+  const single = pos('ethereum', [asset('WETH', 3000, 10, 0, 82.5), asset('USDC', 1, 0, 15000, 0, 6)]);
+  const multi = pos('arbitrum', [asset('WETH', 3000, 10, 0, 82.5), asset('WBTC', 60000, 0.5, 0, 78), asset('USDC', 1, 0, 40000, 0, 10)], { chainName: 'Arbitrum' });
+  const ethDebt = pos('base', [asset('wstETH', 3600, 10, 0, 81), asset('WETH', 3000, 0, 8, 0, 2.5)], { chainName: 'Base' });
+  const usdcColl = pos('optimism', [asset('USDC', 1, 10000, 0, 78), asset('WETH', 3000, 0, 2, 0, 3)], { chainName: 'Optimism' });
+  const morpho = pos('morpho-8453-abcdef01', [asset('cbBTC', 60000, 1, 0, 86), asset('USDC', 1, 0, 40000, 0, 7)], { protocol: 'Morpho', chainName: 'Base', wallet: '0xbbb' });
+
+  test('asset groups', () => {
+    for (const s of ['WETH', 'wstETH', 'weETH', 'ezETH', 'rETH', 'cbETH', 'ETHx', 'WETH.e']) assert.equal(assetGroup(s), 'eth', s);
+    for (const s of ['WBTC', 'cbBTC', 'tBTC', 'LBTC']) assert.equal(assetGroup(s), 'btc', s);
+    for (const s of ['USDC', 'USDT', 'DAI', 'GHO', 'USDe', 'sUSDe', 'EURC']) assert.equal(assetGroup(s), 'stable', s);
+    for (const s of ['LINK', 'AAVE', 'ETHFI', 'ARB']) assert.equal(assetGroup(s), 'other', s);
+  });
+  test('interest at 10% APY on $100,000: $26.12 a day, $10,000 a year', () => {
+    close(interestFor(100000, 10, 1 / 365), 26.1154, 1e-3);
+    close(interestFor(100000, 10, 1), 10000);
+    assert.equal(interestFor(0, 10, 1), 0);
+  });
+  test('position interest and debt-weighted APY', () => {
+    const i = positionInterest(pos('x', [asset('WETH', 3000, 10, 0, 80), asset('USDC', 1, 0, 1000, 0, 5), asset('USDT', 1, 0, 3000, 0, 9)]));
+    close(i.apy, 8);
+    close(i.perYear, 1000 * 0.05 + 3000 * 0.09);
+    assert.equal(positionInterest({ debtUsd: 500, healthFactor: 2 }), null, 'unknown assets: null, not $0');
+  });
+  test('portfolio summary: totals, counts, weighted APY, lowest health factor', () => {
+    const s = portfolioSummary([single, multi, morpho, single]); // single passed twice: counted once
+    assert.equal(s.positions, 3);
+    close(s.collateralUsd, 30000 + 60000 + 60000);
+    close(s.debtUsd, 15000 + 40000 + 40000);
+    close(s.netUsd, 150000 - 95000);
+    assert.equal(s.protocols, 2);
+    assert.equal(s.chains, 3);
+    assert.equal(s.wallets, 2);
+    close(s.avgBorrowApy, (15000 * 6 + 40000 * 10 + 40000 * 7) / 95000);
+    assert.equal(s.lowest, multi);
+    assert.equal(s.unknownCost, 0);
+  });
+  test('summary leaves positions without USD values out of totals and counts them', () => {
+    const noPrice = { chain: 'morpho-1-x', chainName: 'Ethereum', protocol: 'Morpho', wallet: { address: '0xccc' }, collateralUsd: null, debtUsd: null, healthFactor: 1.4, debtLabel: '5 FOO' };
+    const s = portfolioSummary([single, noPrice]);
+    assert.equal(s.unpriced, 1);
+    close(s.collateralUsd, 30000);
+  });
+  test('exposure by asset and group adds up, with unattributed value kept separate', () => {
+    const bare = { chain: 'polygon', chainName: 'Polygon', protocol: 'Aave V3', wallet: { address: '0xaaa' }, collateralUsd: 1000, debtUsd: 200, healthFactor: 4 };
+    const e = exposure([single, multi, bare]);
+    close(e.collateral.find((r) => r.symbol === 'WETH').usd, 60000);
+    close(e.collateralGroups.btc, 30000);
+    close(e.debtGroups.stable, 55000);
+    close(e.unattributed.collateralUsd, 1000);
+    close(e.collateral.reduce((s, r) => s + r.pct, 0) + (1000 / 91000) * 100, 100, 1e-9);
+    assert.deepEqual(concentration(e).group, 'eth');
+  });
+  test('assets as text', () => {
+    assert.equal(assetsText(multi.details.assets, 'collateral'), '10 WETH, 0.500 WBTC');
+    assert.equal(assetsText(multi.details.assets, 'debt'), '40,000 USDC');
+  });
+  test('stress: no move reproduces the current health factor', () => {
+    for (const p of [single, multi, ethDebt, usdcColl, morpho]) close(applyScenario(p, { moves: {} }).healthFactor, p.healthFactor);
+  });
+  test('stress: eMode thresholds stay consistent with the protocol figure', () => {
+    const em = pos('ethereum', [asset('wstETH', 3600, 10, 0, 81), asset('WETH', 3000, 0, 10, 0, 2.5)], { ltPct: 95 }); // eMode LT 95% vs 81% normal
+    close(em.details.model.k, 95 / 81);
+    close(applyScenario(em, { moves: {} }).healthFactor, em.healthFactor);
+    close(applyScenario(em, { symbols: { wstETH: -10 } }).healthFactor, (32400 * 0.95) / 30000);
+  });
+  test('stress: Aave with one and several collateral assets', () => {
+    close(applyScenario(single, { moves: { eth: -20 } }).healthFactor, (24000 * 0.825) / 15000);
+    close(applyScenario(multi, { moves: { eth: -20 } }).healthFactor, (24000 * 0.825 + 30000 * 0.78) / 40000);
+    close(applyScenario(multi, { moves: { eth: -20, btc: -20 } }).healthFactor, multi.healthFactor * 0.8);
+  });
+  test('stress: borrowed ETH going up, and correlated collateral and debt', () => {
+    close(applyScenario(usdcColl, { moves: { eth: 20 } }).healthFactor, 7800 / 7200);
+    close(applyScenario(ethDebt, { moves: { eth: -30 } }).healthFactor, ethDebt.healthFactor); // both sides move
+    assert.equal(breakingPoint(ethDebt, { eth: 1 }), null); // moving together can't liquidate it
+  });
+  test('stress: stablecoin depeg on collateral and on debt', () => {
+    close(applyScenario(usdcColl, { moves: { stable: -5 } }).healthFactor, 7410 / 6000);
+    close(applyScenario(single, { moves: { stable: -5 } }).healthFactor, 24750 / 14250); // cheaper debt
+  });
+  test('stress: Morpho uses the market LLTV on both legs', () => {
+    close(applyScenario(morpho, { moves: { btc: -20 } }).healthFactor, (48000 * 0.86) / 40000);
+    close(applyScenario(morpho, { moves: { stable: 5 } }).healthFactor, 51600 / 42000);
+  });
+  test('stress: one asset can override its group', () => {
+    assert.equal(factorFor('WETH', { moves: { eth: -10 }, symbols: { WETH: -50 } }), 0.5);
+    assert.equal(factorFor('weETH', { moves: { eth: -10 }, symbols: { WETH: -50 } }), 0.9);
+    assert.equal(factorFor('WETH', { moves: { eth: -200 } }), 0);
+  });
+  test('stress: liquidatable flag and the fix to get back to the target', () => {
+    const r = applyScenario(single, { moves: { eth: -45 } }, { target: 1.5 });
+    assert.ok(r.liquidatable);
+    close(r.toTarget.repayUsd, 15000 - (16500 * 0.825) / 1.5, 1e-6);
+    close(r.toTarget.addAmount * 3000 * 0.55, r.toTarget.addUsd, 1e-6); // added WETH at the shocked price
+  });
+  test('stress: break points match the health factor formula', () => {
+    close(breakingPoint(single).movePct, (15000 / 24750 - 1) * 100);
+    close(applyScenario(single, { moves: { eth: breakingPoint(single).movePct } }).healthFactor, 1);
+    const up = breakingPoint(usdcColl);
+    assert.equal(up.direction, 'up');
+    close(up.movePct, 30);
+    assert.equal(breakingPoint(pos('z', [asset('WETH', 3000, 1, 0, 80)])), null, 'no debt');
+  });
+  test('stress: portfolio run ranks positions and totals add up', () => {
+    const r = runScenario([single, multi, ethDebt, morpho], { moves: { eth: -30, btc: -30 } });
+    assert.equal(r.rows[0].position, multi);
+    close(r.totals.before.debtUsd, 15000 + 40000 + 24000 + 40000);
+    close(r.totals.after.debtUsd, 15000 + 40000 + 24000 * 0.7 + 40000);
+    assert.equal(r.liquidatable, 2); // multi 0.84, morpho 0.903
+    assert.equal(r.unknown, 0);
+    const order = breakOrder([single, multi, morpho]);
+    assert.equal(order[0].position, multi);
+    assert.ok(PRESETS.every((p) => p.id && p.name && p.moves));
+  });
+  test('liquidation prices say when other prices matter', () => {
+    const p$ = (p) => `$${Math.round(p).toLocaleString('en-US')}`;
+    const s1 = single.details.assets.find((a) => a.symbol === 'WETH');
+    assert.equal(s1.liq.othersMove, false);
+    assert.equal(liqSentence(s1, p$), 'Liquidated if WETH falls to $1,818 (−39.4%)');
+    const m1 = multi.details.assets.find((a) => a.symbol === 'WETH');
+    assert.equal(m1.liq.othersMove, true);
+    assert.match(liqSentence(m1, p$), /, if other prices hold$/);
+    const e1 = usdcColl.details.assets.find((a) => a.symbol === 'WETH');
+    assert.equal(e1.liq.direction, 'up');
+    assert.match(liqSentence(e1, p$), /^Liquidated if WETH rises to \$3,900 \(\+30\.0%\)$/);
+  });
+  test('stress: positions without asset details are reported as unknown', () => {
+    const r = runScenario([single, { chain: 'x', healthFactor: 2, collateralUsd: 10, debtUsd: 5 }], { moves: { eth: -10 } });
+    assert.equal(r.unknown, 1);
+  });
+}
+
+// Stale readings: a market that can't be read keeps its last reading, marked stale
+{
+  const { carryOverStale, STALE_KEEP_MS } = await import('../lib/check.js');
+  const now = 1_800_000_000_000;
+  const prev = { updatedAt: now - 5 * 60e3, wallets: [{ address: '0xAbC', positions: [
+    { chain: 'ethereum', healthFactor: 1.4 }, { chain: 'morpho-base-12345678', healthFactor: 1.2 }, { chain: 'arbitrum', healthFactor: 2, asOf: now - STALE_KEEP_MS - 1 },
+  ] }] };
+  test('unreadable markets keep their last reading, marked stale', () => {
+    const cur = { address: '0xabc', positions: [{ chain: 'ethereum', healthFactor: 1.3 }], errors: [{ chain: 'morpho-base' }, { chain: 'arbitrum' }] };
+    const kept = carryOverStale(cur, prev, now);
+    assert.deepEqual(kept.map((p) => p.chain), ['morpho-base-12345678']); // ethereum was read; arbitrum is over 24 h old
+    assert.equal(kept[0].stale, true);
+    assert.equal(kept[0].asOf, prev.updatedAt);
+  });
+  test('no errors, no stale readings', () => {
+    assert.deepEqual(carryOverStale({ address: '0xabc', positions: [], errors: [] }, prev, now), []);
+    assert.deepEqual(carryOverStale({ address: '0xabc', positions: [], errors: [{ chain: 'ethereum' }] }, null, now), []);
+  });
 }
 
 // The veynt.app dashboard and calculator run a copy of lib/ (site/js/veynt/). Keep it identical: npm run sync-site

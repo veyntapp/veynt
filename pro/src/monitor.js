@@ -10,8 +10,9 @@ import { fetchMorphoMarkets, loadMorphoPositions } from '../../lib/morpho.js';
 import { getTokenUsdPrices } from '../../lib/prices.js';
 import { hfLevel, decideAlerts, recordRate, rateLevel, RATE_REPEAT_MS } from '../../lib/alerts.js';
 import { oracleGap, trendPerHour, hoursToLiquidation, driftDays, reserveChanges } from '../../lib/predict.js';
-import { placeName, debtText, usd, hfText, shortAddr } from '../../lib/format.js';
+import { placeName, debtText, usd, hfText, shortAddr, liqSentence } from '../../lib/format.js';
 import { kvGet, kvPutStmt, manageToken } from './util.js';
+import { can } from './plans.js';
 import { sendEmail, alertEmail, welcomeEmail } from './email.js';
 
 export const DEFAULT_SETTINGS = {
@@ -73,8 +74,35 @@ export async function promoteWaitlist(env, now = Date.now()) {
   return results.length;
 }
 
+const DAY = 24 * HOUR;
+
+/**
+ * Once a day: delete expired sessions and rate-limit counters, and cached Morpho market lists for addresses
+ * no account is watching with email alerts (so an address doesn't outlive the wallet or account it came from).
+ */
+export async function cleanupIfDue(env, now = Date.now()) {
+  const db = env.DB;
+  const last = await kvGet(db, 'cleanup');
+  if (last && now - last.at < DAY) return null;
+  const r = await db.batch([
+    db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now),
+    db.prepare('DELETE FROM rate_limit WHERE reset_at <= ?').bind(now),
+    db.prepare(
+      "DELETE FROM kv WHERE k LIKE 'mor:%' AND (at < ? OR substr(k, 5) NOT IN (SELECT w.address FROM wallets w JOIN users u ON u.id = w.user_id WHERE u.status = 'active'))",
+    ).bind(now - DAY),
+    kvPutStmt(db, 'cleanup', { sessions: 0 }, now),
+  ]);
+  return { sessions: r[0].meta.changes, rateLimits: r[1].meta.changes, morphoCache: r[2].meta.changes };
+}
+
 export async function runMonitor(env, now = Date.now()) {
   const db = env.DB;
+  try {
+    const c = await cleanupIfDue(env, now);
+    if (c) console.log('cleanup', JSON.stringify(c));
+  } catch (e) {
+    console.log('cleanup failed', e.message);
+  }
   const stats = { at: now, users: 0, wallets: 0, positions: 0, emails: 0, failed: [] };
   await promoteWaitlist(env, now);
 
@@ -222,7 +250,10 @@ export async function runMonitor(env, now = Date.now()) {
     (chain.startsWith('morpho-') && (failed.has(`morpho:${addr}`) || failed.has(`morpho-${chain.split('-')[1]}`)));
 
   for (const u of users) {
-    const s = settingsById.get(u.id);
+    // The plan decides which alert kinds run; the user's settings can only turn them off
+    const s = { ...settingsById.get(u.id) };
+    s.predictive = !!s.predictive && can(u, 'predictiveAlerts');
+    s.riskEvents = !!s.riskEvents && can(u, 'riskEventAlerts');
     const st = states.get(u.id);
     const log = JSON.parse(st?.alert_log || '{}');
     const rateHistory = JSON.parse(st?.rate_history || '{}');
@@ -248,7 +279,7 @@ export async function runMonitor(env, now = Date.now()) {
 
     if (toSend.length) {
       try {
-        await sendEmail(env, { to: u.email, ...alertEmail(toSend, await siteLinks(env, u)) });
+        await sendEmail(env, { to: u.email, ...alertEmail(toSend, await siteLinks(env, u), { checkedAt: now }) });
         stats.emails++;
         writes.push(db.prepare('UPDATE users SET last_email_at = ? WHERE id = ?').bind(now, u.id));
       } catch (e) {
@@ -284,7 +315,7 @@ export function positionChecks({ p, addr, name, s, now, market, samples, rateHis
   // Health factor, 24/7
   const mainLiq = assets.filter((a) => a.liq && a.collateral && a.liq.direction === 'down').sort((a, b) => b.suppliedUsd - a.suppliedUsd)[0];
   const extra = mainLiq
-    ? ` Liquidated if ${mainLiq.symbol} falls to ${fmtPrice(mainLiq.liq.price)} (${mainLiq.liq.changePct.toFixed(1)}%).`
+    ? ` ${liqSentence(mainLiq, fmtPrice)}.`
     : p.dropToLiquidationPct !== null && p.dropToLiquidationPct !== undefined
       ? ` Collateral can fall ${p.dropToLiquidationPct.toFixed(1)}% before liquidation.`
       : '';

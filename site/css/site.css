@@ -1,0 +1,32 @@
+/* Shared header links and footer for every veynt.app page. Loaded after each page's own styles. */
+
+header nav ul { display: flex; align-items: center; gap: 22px; list-style: none; margin: 0; padding: 0; }
+header nav a { color: #95a3b4; text-decoration: none; font-size: 14.5px; }
+header nav a:hover, header nav a[aria-current] { color: #e7edf5; }
+header nav a.nav-login { color: #e7edf5; border: 1px solid #222c39; border-radius: 9px; padding: 7px 14px; }
+header nav a.nav-login:hover { border-color: #35435a; }
+
+footer.foot { border-top: 1px solid #222c39; color: #95a3b4; font-size: 14px; background: #0b0f14; margin-top: 0; }
+footer.foot .wrap { display: block; max-width: 1120px; margin: 0 auto; padding: 40px 24px 36px; }
+footer.foot .foot-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: 28px; }
+footer.foot .foot-brand p { margin: 10px 0 0; max-width: 22em; line-height: 1.55; }
+footer.foot .foot-logo { font-family: "Space Grotesk", Inter, sans-serif; font-weight: 700; letter-spacing: 0.14em; color: #e7edf5; text-decoration: none; font-size: 15px; }
+footer.foot h2 { font-family: Inter, system-ui, sans-serif; font-size: 12.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #e7edf5; margin: 0 0 12px; }
+footer.foot .foot-col { display: flex; flex-direction: column; gap: 9px; align-items: flex-start; }
+footer.foot a { color: #95a3b4; text-decoration: none; }
+footer.foot a:hover { color: #e7edf5; text-decoration: underline; }
+footer.foot .foot-legal { margin: 32px 0 0; padding-top: 18px; border-top: 1px solid #1a222d; font-size: 13px; }
+
+@media (max-width: 760px) {
+  footer.foot .foot-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 16px; }
+  footer.foot .foot-brand { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  header nav ul { gap: 14px; }
+  header nav a { font-size: 14px; }
+  header nav a.nav-login { padding: 6px 11px; }
+}
+@media (max-width: 400px) {
+  header nav li.nav-calc { display: none; }
+  header .brand span { display: none; }
+}

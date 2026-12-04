@@ -211,3 +211,5 @@ footer {
 .acct-line { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
 .acct-line .link-btn { font-size: 11.5px; }
 .sync-note { padding: 6px 14px; font-size: 11.5px; color: var(--warn); border-bottom: 1px solid var(--line); }
+
+.pos-stale { color: var(--warn); font-size: 11.5px; margin-top: 2px; }
