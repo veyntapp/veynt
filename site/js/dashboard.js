@@ -15,6 +15,7 @@ import { PRESETS, runScenario, breakOrder } from './veynt/stress.js';
 import { hfLevel } from './veynt/alerts.js';
 import { api, requireAccount, logout, clearSession } from './account.js';
 import { sparkPath, rateKey } from './veynt/history.js';
+import { compareBorrows, optimizerRequest, OPTIMIZER_NOTES } from './veynt/optimizer.js';
 
 const OLD_KEY = 'veynt.dashboard.v1'; // before accounts: everything lived in this browser
 let KEY = 'veynt.dash';
@@ -364,6 +365,10 @@ function render() {
   renderToolbar();
   renderWallets();
   renderRisk();
+  if (view === 'optimizer') {
+    renderOptimizer();
+    loadOptimizer().catch((e) => console.warn('Veynt optimizer unavailable', e.message));
+  }
   renderAsk();
   renderStables();
   renderAlerts();
@@ -458,7 +463,7 @@ function visiblePositions(list) {
   return out.sort((a, b) => dir * (sort.key(a) - sort.key(b)) || (a.healthFactor ?? 1e9) - (b.healthFactor ?? 1e9));
 }
 
-const VIEWS = ['overview', 'positions', 'risk', 'ask'];
+const VIEWS = ['overview', 'positions', 'risk', 'optimizer', 'ask'];
 const UI_KEY = 'veynt.ui';
 const DEFAULT_COMPARE = ['eth-10', 'eth-20', 'eth-30', 'crypto-20'].map((id) => PRESETS.find((p) => p.id === id));
 const ui = (() => {
@@ -899,6 +904,136 @@ function detailsPanel(p, key) {
     ),
   );
   return panel;
+}
+
+// ---------- Borrow Optimizer: other markets for what you borrow (read-only) ----------
+
+const OPT_EVERY_MS = 15 * 60_000; // the server caches market data for 15 minutes
+const opt = { reqKey: '', at: 0, cat: null, loading: false, error: '' };
+const canOptimize = () => !!account?.entitlements?.borrowOptimizer;
+const chainName = (id) => CHAINS.find((c) => c.id === id)?.name || id;
+const pctText = (n) => (n === null || n === undefined ? '—' : `${n.toFixed(2)}%`);
+const perYear = (n) => `${usd0(Math.abs(n))}/yr`;
+
+async function loadOptimizer(force = false) {
+  const positions = allPositions().filter(hasDebt);
+  if (!positions.length) return;
+  const req = optimizerRequest(positions);
+  if (!req.pairs.length) return;
+  const reqKey = JSON.stringify(req);
+  if (opt.loading || (!force && reqKey === opt.reqKey && Date.now() - opt.at < OPT_EVERY_MS)) return;
+  opt.loading = true;
+  opt.error = '';
+  renderOptimizer();
+  try {
+    opt.cat = await api('/api/optimizer', { method: 'POST', body: req });
+    opt.reqKey = reqKey;
+    opt.at = Date.now();
+  } catch (e) {
+    if (e.status === 401) return location.replace('/login/?next=/app/%23optimizer');
+    opt.error = e.message;
+  } finally {
+    opt.loading = false;
+    renderOptimizer();
+  }
+}
+
+function marketLabel(r) {
+  if (r.kind === 'morpho') return `Morpho ${r.collateralSymbol}/${r.symbol} · ${pctText(r.lltvPct).replace('.00', '')} LLTV · ${chainName(r.chain)}`;
+  return `${r.protocol} · ${chainName(r.chain)}`;
+}
+
+/** Why a cheaper market can't take this loan as it is, or null. */
+function blocker(r) {
+  if (r.enoughLiquidity === false) return `only ${usd0(r.borrowableUsd)} available`;
+  if (r.overLtv) return 'over the max LTV there';
+  if (r.healthFactor < 1.1) return `health factor ${hfText(r.healthFactor)} there`;
+  return null;
+}
+
+function optRows(rows) {
+  return rows.map((r) => {
+    const why = blocker(r);
+    const lvl = r.healthFactor < 1 ? 'danger' : hfLevel(r.healthFactor, state.settings);
+    return el('tr', { class: why ? 'blocked' : '' },
+      el('th', { scope: 'row' },
+        r.app ? el('a', { href: r.app, target: '_blank', rel: 'noopener noreferrer', text: marketLabel(r) }) : marketLabel(r),
+        r.notes.length ? el('div', { class: 'opt-notes', text: r.notes.join(' · ') }) : '',
+      ),
+      el('td', {}, pctText(r.apy), r.avg7d !== null ? el('div', { class: 'muted', text: `7d avg ${pctText(r.avg7d)}` }) : ''),
+      el('td', { class: r.savingPerYearUsd > 0 ? 'save' : '' }, r.savingPerYearUsd > 0 ? `−${perYear(r.savingPerYearUsd)}` : `+${perYear(r.savingPerYearUsd)}`,
+        r.savingPerYearAvgUsd !== null ? el('div', { class: 'muted', text: `${r.savingPerYearAvgUsd >= 0 ? '−' : '+'}${perYear(r.savingPerYearAvgUsd)} on 7d avg` }) : ''),
+      el('td', {}, el('span', { class: `lvl-${lvl}`, text: hfText(r.healthFactor) })),
+      el('td', {}, r.borrowableUsd === null ? '—' : usd(r.borrowableUsd), why ? el('div', { class: 'why', text: why }) : ''),
+    );
+  });
+}
+
+function optTable(title, rows) {
+  if (!rows.length) return '';
+  return el('div', { class: 'opt-group' },
+    el('div', { class: 'p-title', text: title }),
+    el('div', { class: 'cmp-wrap' },
+      el('table', { class: 'cmp opt' },
+        el('thead', {}, el('tr', {}, ...['Market', 'Borrow APY', 'Per year vs now', 'Health factor there', 'Available'].map((t) => el('th', { scope: 'col', text: t })))),
+        el('tbody', {}, ...optRows(rows)),
+      ),
+    ),
+  );
+}
+
+function optEntry(e) {
+  const p = e.position;
+  const wallet = p.wallet?.label || shortAddr(p.wallet?.address || '');
+  const head = el('div', { class: 'opt-head' },
+    el('h3', { text: `${e.asset.symbol} on ${placeName(p)}` }),
+    el('span', { class: 'muted', text: wallet }),
+  );
+  const now = el('div', { class: 'opt-now' },
+    `${usd0(e.asset.debtUsd)} at `, el('strong', { text: pctText(e.current.apy) }),
+    e.current.avg7d !== null ? ` (7d avg ${pctText(e.current.avg7d)})` : '',
+    ` · about ${perYear(e.current.perYearUsd)} in interest`,
+  );
+  if (!canOptimize()) {
+    return el('div', { class: 'card opt-card' }, head, now,
+      el('div', { class: 'opt-teaser' },
+        e.best
+          ? el('span', {}, el('strong', { text: `Up to ${perYear(e.best.savingPerYearUsd)} less` }), ` on ${e.usableCount} other market${e.usableCount > 1 ? 's' : ''} that accept${e.usableCount > 1 ? '' : 's'} your collateral.`)
+          : e.count
+            ? `${e.count} cheaper market${e.count > 1 ? 's' : ''}, but none could take this loan as it is.`
+            : 'No cheaper market for this asset and collateral right now.',
+        e.count ? el('a', { href: PLANS_URL, class: 'btn btn-small', text: 'See which with Pro' }) : '',
+      ),
+    );
+  }
+  return el('div', { class: 'card opt-card' }, head, now,
+    e.count ? '' : el('p', { class: 'note', text: 'No cheaper market for this asset and collateral right now.' }),
+    optTable('Same chain', e.sameChain),
+    optTable('Other chains (needs a bridge)', e.otherChains),
+    e.multiDebt ? el('div', { class: 'hint', text: 'This position borrows more than one asset. Figures look at this debt alone, with all of the position’s collateral.' }) : '',
+  );
+}
+
+function renderOptimizer() {
+  const box = $('optimizer');
+  if (!box) return;
+  if (!state.wallets.length) return box.replaceChildren(emptyState());
+  const positions = allPositions().filter(hasDebt);
+  const intro = el('div', { class: 'card' },
+    el('h2', { class: 'card-title', text: 'Borrow Optimizer' }),
+    el('p', { class: 'card-sub', text: 'Other Aave V3, Spark and Morpho markets that lend what you borrow, against collateral you already have, with the rate, the yearly difference at your current debt, and your health factor there. A comparison of public data: Veynt never moves funds.' }),
+    opt.cat ? el('div', { class: 'muted', text: `Market data ${ago(opt.cat.at)}${opt.cat.failed?.length ? ` · couldn’t read ${opt.cat.failed.join(', ')}` : ''}` }) : '',
+  );
+  if (!state.results) return box.replaceChildren(intro, el('p', { class: 'note', text: 'Waiting for the first check of your wallets.' }));
+  if (!positions.length) return box.replaceChildren(intro, el('p', { class: 'note', text: 'You don’t borrow anything right now, so there is nothing to compare.' }));
+  if (opt.error && !opt.cat) return box.replaceChildren(intro, el('p', { class: 'note err', text: `Couldn’t load market data: ${opt.error}` }), el('button', { type: 'button', class: 'btn', text: 'Try again', onclick: () => loadOptimizer(true) }));
+  if (!opt.cat) return box.replaceChildren(intro, el('p', { class: 'note', text: 'Reading markets…' }));
+  const entries = compareBorrows(positions, opt.cat);
+  box.replaceChildren(
+    intro,
+    ...entries.map(optEntry),
+    el('ul', { class: 'opt-caveats' }, ...OPTIMIZER_NOTES.map((t) => el('li', { text: t }))),
+  );
 }
 
 // ---------- Risk Center: portfolio stress test ----------

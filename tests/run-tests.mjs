@@ -277,6 +277,18 @@ console.log('predict.js (Pro)');
     assert.equal(p.ltBps, 8000);
     assert.equal(p.active && p.frozen && p.paused, true);
     assert.equal(p.liquidityRate, 3n * 10n ** 25n);
+    assert.equal(p.borrowingEnabled, false);
+  });
+  test('parseReserveData reads borrowing, isolation, caps and debt ceiling', () => {
+    const cfg = 7500n | (8000n << 16n) | (6n << 48n) | (1n << 56n) | (1n << 58n) | (1n << 61n) | (2_000_000n << 80n) | (5_000_000n << 116n) | (150_000_000n << 212n);
+    const hex = '0x' + [cfg, ...Array(14).fill(0n)].map((v) => v.toString(16).padStart(64, '0')).join('');
+    const p = parseReserveData(hex);
+    assert.equal(p.decimals, 6);
+    assert.equal(p.borrowingEnabled && p.borrowableInIsolation, true);
+    assert.equal(p.siloed || p.frozen || p.paused, false);
+    assert.equal(p.borrowCap, 2_000_000);
+    assert.equal(p.supplyCap, 5_000_000);
+    assert.equal(p.debtCeiling, 1_500_000); // 2 decimals
   });
 }
 
@@ -540,6 +552,110 @@ console.log('predict.js (Pro)');
   });
   test('rate keys are lower case market:asset', () => {
     assert.equal(rateKey('morpho-base-ab12cd34', '0xABCDEF0000000000000000000000000000000001'), 'morpho-base-ab12cd34:0xabcdef0000000000000000000000000000000001');
+  });
+}
+
+{
+  const { compareBorrows, optimizerRequest, assetFamily, chainOfMarket } = await import('../lib/optimizer.js');
+  console.log('\noptimizer.js');
+  const USDC = '0x00000000000000000000000000000000000000c1';
+  const WETH = '0x00000000000000000000000000000000000000e1';
+  const WBTC = '0x00000000000000000000000000000000000000b1';
+  // $20k WETH + $5k WBTC collateral, $10k USDC debt at 6% on Aave Ethereum
+  const pos = {
+    chain: 'ethereum', protocol: 'Aave V3', healthFactor: 2.03,
+    details: { assets: [
+      { symbol: 'WETH', asset: WETH, suppliedUsd: 20000, borrowedUsd: 0, collateral: true, ltPct: 83 },
+      { symbol: 'WBTC', asset: WBTC, suppliedUsd: 5000, borrowedUsd: 0, collateral: true, ltPct: 78 },
+      { symbol: 'USDC', asset: USDC, suppliedUsd: 0, borrowedUsd: 10000, collateral: false, borrowApy: 6 },
+    ] },
+  };
+  const row = (market, chain, symbol, asset, o = {}) => ({ market, chain, protocol: market === 'spark' ? 'Spark' : 'Aave V3', asset, symbol, borrowApy: 0, ltPct: 0, ltvPct: 0, canBorrow: true, canSupply: true, isolatedCollateral: false, borrowableInIsolation: false, siloed: false, borrowableUsd: 1e9, ...o });
+  const cat = {
+    aave: [
+      row('ethereum', 'ethereum', 'USDC', USDC, { borrowApy: 6 }),
+      row('spark', 'ethereum', 'USDC', USDC, { borrowApy: 4.5 }),
+      row('spark', 'ethereum', 'WETH', WETH, { ltPct: 80, ltvPct: 75 }), // WBTC isn't on Spark here
+      row('base', 'base', 'USDC', '0x0000000000000000000000000000000000000ba5', { borrowApy: 3, borrowableUsd: 4000 }),
+      row('base', 'base', 'WETH', '0x0000000000000000000000000000000000000ba6', { ltPct: 83, ltvPct: 80 }),
+      row('base', 'base', 'cbBTC', '0x0000000000000000000000000000000000000ba7', { ltPct: 78, ltvPct: 73 }),
+      row('arbitrum', 'arbitrum', 'USDC.e', '0x0000000000000000000000000000000000000a11', { borrowApy: 5 }),
+      row('arbitrum', 'arbitrum', 'WETH', '0x0000000000000000000000000000000000000a12', { ltPct: 80, ltvPct: 75 }),
+      row('optimism', 'optimism', 'USDC', '0x0000000000000000000000000000000000000c0c', { borrowApy: 2, canBorrow: false }),
+      row('optimism', 'optimism', 'WETH', '0x0000000000000000000000000000000000000c0e', { ltPct: 80, ltvPct: 75 }),
+      row('polygon', 'polygon', 'USDC', '0x0000000000000000000000000000000000000d0c', { borrowApy: 9 }),
+      row('polygon', 'polygon', 'WETH', '0x0000000000000000000000000000000000000d0e', { ltPct: 80, ltvPct: 75 }),
+    ],
+    morpho: [
+      { market: 'morpho-ethereum-aaaaaaaa', marketId: '0xaa', chain: 'ethereum', protocol: 'Morpho', asset: USDC, symbol: 'USDC', collateralToken: WETH, collateralSymbol: 'WETH', lltvPct: 86, borrowApy: 4, canBorrow: true, borrowableUsd: 50000 },
+      { market: 'morpho-ethereum-bbbbbbbb', marketId: '0xbb', chain: 'ethereum', protocol: 'Morpho', asset: USDC, symbol: 'USDC', collateralToken: '0x00000000000000000000000000000000000000ff', collateralSymbol: 'X', lltvPct: 90, borrowApy: 1, canBorrow: true, borrowableUsd: 50000 },
+      { market: 'morpho-base-cccccccc', marketId: '0xcc', chain: 'base', protocol: 'Morpho', asset: USDC, symbol: 'USDC', collateralToken: WETH, lltvPct: 86, borrowApy: 1, canBorrow: true, borrowableUsd: 50000 },
+    ],
+    averages: { [`spark:${USDC}`]: 4.8, [`ethereum:${USDC}`]: 5.5 },
+  };
+  const [e] = compareBorrows([pos], cat);
+  test('same chain: Spark and the Morpho WETH market, cheaper first', () => {
+    assert.deepEqual(e.sameChain.map((r) => r.market), ['morpho-ethereum-aaaaaaaa', 'spark']);
+    const spark = e.sameChain.find((r) => r.market === 'spark');
+    assert.equal(spark.deltaPts, 1.5);
+    assert.equal(spark.savingPerYearUsd, 150);
+    assert.ok(Math.abs(spark.healthFactor - (20000 * 0.8) / 10000) < 1e-9); // WBTC not counted
+    assert.ok(spark.notes.some((n) => /WBTC not accepted/.test(n)));
+    assert.ok(Math.abs(spark.savingPerYearAvgUsd - 70) < 1e-9); // 7-day averages: 5.5% vs 4.8%
+    assert.equal(spark.avg7d, 4.8);
+  });
+  test('Morpho: only the matching collateral counts, at the market LLTV', () => {
+    const m = e.sameChain[0];
+    assert.ok(Math.abs(m.healthFactor - (20000 * 0.86) / 10000) < 1e-9);
+    assert.ok(m.notes.some((n) => /only WETH counts/.test(n)));
+    assert.equal(m.lltvPct, 86);
+  });
+  test('other chains match by asset family, skip disabled borrowing and pricier markets', () => {
+    assert.deepEqual(e.otherChains.map((r) => r.market).sort(), ['arbitrum', 'base']);
+    const arb = e.otherChains.find((r) => r.market === 'arbitrum');
+    assert.ok(arb.notes.some((n) => /borrows USDC\.e, not USDC/.test(n)));
+    assert.ok(arb.notes.some((n) => /WBTC not accepted/.test(n))); // cbBTC is a different asset than WBTC
+  });
+  test('not enough to borrow there: shown, flagged, never the best', () => {
+    const base = e.otherChains.find((r) => r.market === 'base');
+    assert.equal(base.enoughLiquidity, false);
+    assert.equal(e.best.market, 'morpho-ethereum-aaaaaaaa');
+    assert.equal(e.best.savingPerYearUsd, 200);
+  });
+  test('current market, rate and yearly cost', () => {
+    assert.equal(e.current.market, 'ethereum');
+    assert.equal(e.current.perYearUsd, 600);
+    assert.equal(e.current.avg7d, 5.5);
+    assert.equal(e.count, 4);
+  });
+  test('over the max LTV there is flagged and not best', () => {
+    const tight = { ...pos, details: { assets: pos.details.assets.map((a) => (a.symbol === 'USDC' ? { ...a, borrowedUsd: 15500 } : a)) } };
+    const c = { aave: cat.aave.filter((r) => r.market !== 'base'), morpho: [] };
+    const [t] = compareBorrows([tight], c);
+    const spark = t.sameChain.find((r) => r.market === 'spark');
+    assert.equal(spark.overLtv, true); // 20k x 75% = 15k < 15.5k
+    assert.notEqual(t.best?.market, 'spark');
+  });
+  test('isolated collateral only backs assets borrowable in isolation', () => {
+    const iso = { aave: [row('spark', 'ethereum', 'USDC', USDC, { borrowApy: 1 }), row('spark', 'ethereum', 'WETH', WETH, { ltPct: 80, ltvPct: 75, isolatedCollateral: true })], morpho: [] };
+    assert.equal(compareBorrows([pos], iso)[0].count, 0);
+    iso.aave[0].borrowableInIsolation = true;
+    const [r] = compareBorrows([pos], iso)[0].sameChain;
+    assert.ok(r.notes.some((n) => /isolated collateral/.test(n)));
+  });
+  test('request carries markets and tokens only', () => {
+    const req = optimizerRequest([{ ...pos, wallet: { address: '0xabc' } }, pos]);
+    assert.equal(req.pairs.length, 1);
+    assert.deepEqual(req.pairs[0], { market: 'ethereum', chain: 'ethereum', loan: USDC, loanSymbol: 'USDC', collateral: [{ asset: WETH, symbol: 'WETH' }, { asset: WBTC, symbol: 'WBTC' }] });
+    assert.ok(!JSON.stringify(req).includes('0xabc'));
+  });
+  test('asset families and market chains', () => {
+    assert.equal(assetFamily('USDC.e'), 'usdc');
+    assert.equal(assetFamily('USDbC'), 'usdc');
+    assert.equal(assetFamily('cbBTC'), 'cbbtc');
+    assert.equal(chainOfMarket('spark'), 'ethereum');
+    assert.equal(chainOfMarket('morpho-base-ab12cd34'), 'base');
+    assert.equal(compareBorrows([], cat).length, 0);
   });
 }
 

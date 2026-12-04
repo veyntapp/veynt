@@ -14,9 +14,10 @@ It reuses the extension's own code in `../lib` for every on-chain read and all o
 | --- | --- |
 | `src/index.js` | API: accounts (`/api/auth/*`, `/api/account`), `/api/ask`, email confirm, Pro manage links, pause, and the cron entry |
 | `src/plans.js` | Plans and entitlements (wallet limits, alert kinds, AI questions per day, switches for features not built yet) |
-| `src/ai.js` | Veynt Intelligence (`POST /api/ask`): reads the account's positions on-chain, runs Veynt's calculations as tools, and has Claude (Anthropic API) explain them |
+| `src/ai.js` | Veynt Intelligence (`POST /api/ask`): reads the account's positions on-chain, runs Veynt's calculations as tools (including the Borrow Optimizer), and has Claude (Anthropic API) explain them |
 | `src/auth.js` | Password hashing (PBKDF2-SHA256, 100k rounds), sessions, synced settings validation |
 | `src/monitor.js` | The 5-minute check and alert decisions |
+| `src/optimizer.js` | Borrow Optimizer data (`POST /api/optimizer`): Aave V3 and Spark reserve catalogue (rates, cash, caps, LT/LTV, cached 15 min), listed Morpho markets for the requested pairs (registry list cached 6 h, state read on-chain), 7-day averages from history. Takes markets and token contracts only, never wallet addresses |
 | `src/history.js` | Hourly history: borrow rates for every Aave V3 and Spark reserve (and Morpho markets in use), position samples for accounts with email alerts; `GET /api/rates`, `GET /api/history`; 90-day retention |
 | `src/email.js` | Resend API and email templates |
 | `src/util.js` | Signed manage links, rate limits, D1 helpers |

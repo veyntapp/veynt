@@ -200,3 +200,106 @@ function fmtAmt(n) {
   return n === 0 ? '0' : n.toPrecision(3);
 }
 
+
+/**
+ * Markets in Morpho's public registry ("listed") on one chain, from Morpho's API. Immutable config only:
+ * [{ id, loanToken, collateralToken, lltvPct, oracle }]. No wallet address is sent. Cache it: it rarely changes.
+ */
+export async function fetchListedMorphoMarkets(chainId, { timeoutMs = 15000, maxPages = 5 } = {}) {
+  const out = [];
+  let cursor = null;
+  for (let page = 0; page < maxPages; page++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const q = `chain_id=${Number(chainId)}&listed=true&limit=1000${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+      const res = await fetch(`${MORPHO_API}/v0/blue/markets?${q}`, { signal: ctrl.signal, credentials: 'omit' });
+      if (!res.ok) throw new Error(`Morpho API HTTP ${res.status}`);
+      const json = await res.json();
+      if (!Array.isArray(json.data)) throw new Error('unexpected Morpho API response');
+      for (const m of json.data) {
+        if (!isId(m.market_id) || !/^0x[0-9a-fA-F]{40}$/.test(m.loan_token || '') || !/^0x[0-9a-fA-F]{40}$/.test(m.collateral_token || '')) continue;
+        const lltv = Number(BigInt(m.lltv_wad || 0) / 10n ** 12n) / 1e4; // percent, 2 decimals
+        if (!(lltv > 0)) continue; // idle markets (no collateral) can't be borrowed from
+        out.push({ id: m.market_id.toLowerCase(), loanToken: m.loan_token.toLowerCase(), collateralToken: m.collateral_token.toLowerCase(), lltvPct: lltv, oracle: (m.oracle_address || '').toLowerCase() });
+      }
+      cursor = json.cursor || null;
+      if (!cursor) break;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return out;
+}
+
+/**
+ * Live borrow side of some Morpho markets on one chain, read on-chain (Borrow Optimizer):
+ * borrow APY, cash available to borrow, LLTV, symbols and the loan token's USD price.
+ */
+export async function loadMorphoMarketStates(chain, rpcs, ids, usdPrices) {
+  if (!ids.length) return [];
+  const r1 = await multicall(
+    rpcs,
+    ids.flatMap((id) => [
+      { target: chain.morpho, data: SEL.idToMarketParams + strip(id) },
+      { target: chain.morpho, data: SEL.market + strip(id) },
+    ]),
+  );
+  const rows = [];
+  ids.forEach((id, i) => {
+    const [mp, mk] = r1.slice(2 * i, 2 * i + 2);
+    if (!mp?.success || !mk?.success) return;
+    const p = words(mp.data);
+    const m = words(mk.data);
+    rows.push({
+      id,
+      paramsHex: strip(mp.data).slice(0, 64 * 5),
+      marketHex: strip(mk.data).slice(0, 64 * 6),
+      params: { loanToken: toAddr(p[0]), collateralToken: toAddr(p[1]), oracle: toAddr(p[2]), irm: toAddr(p[3]), lltv: p[4] },
+      cash: m[0] > m[2] ? m[0] - m[2] : 0n,
+    });
+  });
+  if (!rows.length) return [];
+  const r2 = await multicall(
+    rpcs,
+    rows.flatMap((r) => [
+      { target: r.params.loanToken, data: SEL.symbol },
+      { target: r.params.loanToken, data: SEL.decimals },
+      { target: r.params.collateralToken, data: SEL.symbol },
+      { target: /^0x0+$/.test(r.params.irm) ? MULTICALL3 : r.params.irm, data: SEL.borrowRateView + r.paramsHex + r.marketHex },
+    ]),
+  );
+  const sym = (res, addr) => {
+    try {
+      if (res?.success) return decodeString(res.data) || addr.slice(0, 6);
+    } catch {
+      /* fall through */
+    }
+    return addr.slice(0, 6);
+  };
+  const prices = await usdPrices(rows.map((r) => `${chain.id}:${r.params.loanToken}`)).catch(() => new Map());
+  return rows.map((r, i) => {
+    const [ls, ld, cs, rate] = r2.slice(4 * i, 4 * i + 4);
+    const loanSym = sym(ls, r.params.loanToken);
+    const dec = ld?.success ? Number(u(ld.data)) : 18;
+    const rateWad = rate?.success && !/^0x0+$/.test(r.params.irm) ? u(rate.data) : 0n;
+    const price = prices.get(`${chain.id}:${r.params.loanToken}`.toLowerCase()) ?? (isStable(loanSym) ? 1 : null);
+    const cash = Number(r.cash) / 10 ** dec;
+    return {
+      market: `morpho-${chain.id}-${r.id.slice(2, 10)}`,
+      marketId: r.id,
+      chain: chain.id,
+      protocol: 'Morpho',
+      app: `https://app.morpho.org/${chain.id}/market/${r.id}`,
+      asset: r.params.loanToken.toLowerCase(),
+      symbol: loanSym,
+      collateralToken: r.params.collateralToken.toLowerCase(),
+      collateralSymbol: sym(cs, r.params.collateralToken),
+      lltvPct: Number(r.params.lltv) / 1e16,
+      priceUsd: price,
+      borrowApy: borrowApyFromRate(rateWad),
+      canBorrow: true,
+      borrowableUsd: price !== null ? cash * price : null,
+    };
+  });
+}

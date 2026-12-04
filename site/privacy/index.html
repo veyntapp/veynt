@@ -192,6 +192,7 @@
         <li><strong>Sent:</strong> the same read-only requests the extension makes. Addresses go to the blockchain nodes (RPCs) you use, public ones by default; token contract addresses, never wallet addresses, go to DefiLlama for prices; and only if you turn Morpho on, your addresses go to Morpho's API to find your markets. Wallet and setting changes are saved to your account at api.veynt.app.</li>
         <li><strong>Notifications:</strong> if you turn on browser alerts, your browser asks permission and shows them on this device only. They only work while the page is open.</li>
         <li><strong>Rate history:</strong> to show 7- and 30-day borrow-rate averages, the dashboard asks api.veynt.app for the rate history of the assets you borrow. The request names markets and token contracts only, never your wallet address. Our server records those public rates hourly for every Aave V3 and Spark market, whoever uses them.</li>
+        <li><strong>Borrow Optimizer:</strong> to compare other markets, the dashboard sends api.veynt.app the markets and token contracts of what you borrow and the collateral behind it, never your wallet address or amounts. Our server reads public market data on-chain and asks Morpho's public API which Morpho markets are listed on that chain; Morpho receives no address of yours. The comparison with your positions runs in your browser.</li>
         <li><strong>Links:</strong> links that add wallets (veynt.app/app/#w=…) keep the addresses after the #, which browsers don't send to servers.</li>
       </ul>
 

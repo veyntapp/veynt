@@ -6,6 +6,7 @@ import { runMonitor, siteLinks, userSettings, DEFAULT_SETTINGS } from './monitor
 import { ENTITLEMENTS, PLAN_NAMES, planOf, MAX_WALLETS } from './plans.js';
 import { ask } from './ai.js';
 import { ratesApi, historyApi, forgetPositions } from './history.js';
+import { optimizerApi } from './optimizer.js';
 import { hashPassword, checkPassword, passwordProblem, createSession, sessionUser, appSettings, cleanAppSettings } from './auth.js';
 
 const SIGNUP_CARRYOVER = 5; // wallets an extension from before accounts (up to 5, kept in the browser) may bring along at signup
@@ -494,6 +495,7 @@ async function route(request, env) {
     if (p === '/api/ask' && m === 'POST') return await ask(request, env);
     if (p === '/api/rates' && m === 'GET') return await ratesApi(request, env, url);
     if (p === '/api/history' && m === 'GET') return await historyApi(request, env, url);
+    if (p === '/api/optimizer' && m === 'POST') return await optimizerApi(request, env);
     if (p === '/api/signup' && m === 'POST') return await legacySignup(env);
     if (p === '/api/verify' && m === 'GET') return await verify(url, env);
     if (p === '/api/me' && ['GET', 'PUT', 'DELETE'].includes(m)) return await me(request, env);

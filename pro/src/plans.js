@@ -17,7 +17,7 @@ const BASE = {
   riskEventAlerts: false, // liquidation threshold / LTV cuts, paused or frozen markets (needs emailAlerts)
   rateHistory: true, // stored hourly borrow-rate history (7 and 30 day averages, sparklines)
   historyDays: 0, // days of stored health-factor, debt and interest history for your positions (sampled by the monitor)
-  borrowOptimizer: false, // not built yet
+  borrowOptimizer: false, // full comparison of other markets for what you borrow (Free sees how much could be saved)
   aiQuestionsPerDay: 5, // Veynt Intelligence: questions per user per rolling 24 hours
   telegram: false, // not built yet
   discord: false, // not built yet
@@ -27,7 +27,7 @@ const BASE = {
 
 export const ENTITLEMENTS = {
   free: { ...BASE },
-  pro: { ...BASE, wallets: 10, emailAlerts: true, predictiveAlerts: true, riskEventAlerts: true, historyDays: 90, aiQuestionsPerDay: 25 },
+  pro: { ...BASE, wallets: 10, emailAlerts: true, predictiveAlerts: true, riskEventAlerts: true, historyDays: 90, borrowOptimizer: true, aiQuestionsPerDay: 25 },
 };
 
 export const PLAN_NAMES = { free: 'Free', pro: 'Pro' };

@@ -2,6 +2,64 @@
 
 The newest entry is at the top. Each entry lists what changed, where, how it was verified, and what is still open.
 
+## 2026-12-04 — Borrow Optimizer (Phase 2)
+
+A read-only comparison of other lending markets for each asset you borrow. It lays out numbers and limits; it never says "move".
+
+### What it compares (`lib/optimizer.js`, new, pure)
+
+- For each borrowed asset: other Aave V3 and Spark markets that lend the same asset, on the same chain (same token contract) and on other chains (same asset family, e.g. USDC, USDC.e, USDbC), plus listed Morpho markets on the same chain with the same loan token and one of your collateral tokens.
+- Per market:
+  - borrow APY now and its 7-day average (from the stored history, once there are 24 or more samples)
+  - the yearly difference at your current debt, on today's rate and on the 7-day averages
+  - your health factor there: your collateral at that market's liquidation thresholds (Aave/Spark) or LLTV (Morpho, which counts one collateral only)
+  - whether the loan would be over the max LTV there
+  - how much can be borrowed there (cash in the pool, capped by the borrow cap), and whether it covers your debt
+- Caveats on each row:
+  - collateral not accepted there
+  - isolated collateral, and siloed borrowing
+  - a bridged version of the asset
+  - limited by the borrow cap
+  - only one collateral counts (Morpho)
+- Ordering: markets that could take the loan as it is come first, biggest yearly difference first. The best market must have enough available, stay within the max LTV, and keep a health factor of 1.1 or more.
+
+### Server
+
+- `POST /api/optimizer` (signed-in users, 60 an hour):
+  - Takes the borrowed and collateral token contracts (`optimizerRequest()`), never wallet addresses or amounts.
+  - Returns only the matching catalogue rows.
+- Aave V3 and Spark catalogue (`loadMarketCatalogue` in `lib/reserves.js`):
+  - Reads oracle price, pool cash and total debt per reserve.
+  - Reads reserve flags (borrowing enabled, isolation, siloed, borrow and supply caps, debt ceiling). These are now parsed by `parseReserveData`.
+  - Cached 15 minutes. A market that can't be read keeps its last copy.
+- Morpho: the registry's listed markets per chain from `GET /v0/blue/markets` (paginated, cached 6 hours, idle markets skipped); live state (APY, cash, LLTV, symbols) read on-chain and cached 15 minutes (`lib/morpho.js`).
+- Entitlement `borrowOptimizer`:
+  - Pro: the full comparison.
+  - Free: a summary per borrowed asset ("Up to $X/yr less on N other markets that accept your collateral") with a link to Plans.
+  - The market data is public, so the plan gate is applied in the display.
+- Ask Veynt: new `compare_borrow_markets` tool (Pro: full rows; Free: summary). The system prompt no longer says the optimizer isn't available.
+
+### Dashboard
+
+- New **Optimizer** tab: one card per borrowed asset with today's cost, then "Same chain" and "Other chains (needs a bridge)" tables, links to each market's app, dimmed rows with the reason when a market can't take the loan, and the caveats at the bottom.
+- Tabs scroll sideways on narrow screens.
+- Plans page and privacy policy updated (what the optimizer sends: markets and token contracts only).
+
+### Verified
+
+- 89 unit tests in the repo (9 new for the optimizer, 1 for the new reserve flags).
+- New end-to-end suite (21 checks) against the local Worker with mock chains and a mock Morpho registry:
+  - validation, catalogue fields and pagination
+  - Morpho on-chain state, caching, and the end-to-end comparison
+  - the AI tool and the Free summary
+- Account, Ask Veynt and history suites still pass.
+- Screenshots: Pro, Free and 390 px mobile with no page overflow and no script errors.
+
+### Still open
+
+- Gas and bridge costs aren't estimated; the caveats say so.
+- Morpho alternatives are same-chain only; Aave/Spark cover every chain Veynt supports.
+
 ## 2026-12-04 — History storage (Phase 2)
 
 Veynt now keeps history on the server, so the dashboard can show averages and trends instead of only the current reading.
