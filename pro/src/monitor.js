@@ -11,7 +11,8 @@ import { getTokenUsdPrices } from '../../lib/prices.js';
 import { hfLevel, decideAlerts, recordRate, rateLevel, RATE_REPEAT_MS } from '../../lib/alerts.js';
 import { oracleGap, trendPerHour, hoursToLiquidation, driftDays, reserveChanges } from '../../lib/predict.js';
 import { placeName, debtText, usd, hfText, shortAddr, liqSentence } from '../../lib/format.js';
-import { kvGet, kvPutStmt, manageToken } from './util.js';
+import { kvGet, kvPutStmt, manageToken, rpcsFor } from './util.js';
+import { recordRatesIfDue, recordPositionsIfDue, pruneHistory } from './history.js';
 import { can } from './plans.js';
 import { sendEmail, alertEmail, welcomeEmail } from './email.js';
 
@@ -40,8 +41,6 @@ const linkLabel = (p) => (p.protocol === 'Morpho' ? 'Open in Morpho' : p.protoco
 
 export const userSettings = (row) => ({ ...DEFAULT_SETTINGS, ...JSON.parse(row.settings || '{}') });
 
-/** Your own RPC first (optional secret like RPC_ETHEREUM), then the public ones. */
-const rpcsFor = (env, chain) => [env[`RPC_${chain.id.toUpperCase()}`], ...chain.rpcs].filter(Boolean);
 
 async function mc(rpcs, calls) {
   const out = [];
@@ -92,7 +91,13 @@ export async function cleanupIfDue(env, now = Date.now()) {
     ).bind(now - DAY),
     kvPutStmt(db, 'cleanup', { sessions: 0 }, now),
   ]);
-  return { sessions: r[0].meta.changes, rateLimits: r[1].meta.changes, morphoCache: r[2].meta.changes };
+  let history = null;
+  try {
+    history = await pruneHistory(env, now);
+  } catch (e) {
+    console.log('history prune failed', e.message);
+  }
+  return { sessions: r[0].meta.changes, rateLimits: r[1].meta.changes, morphoCache: r[2].meta.changes, history };
 }
 
 export async function runMonitor(env, now = Date.now()) {
@@ -108,6 +113,7 @@ export async function runMonitor(env, now = Date.now()) {
 
   const users = (await db.prepare("SELECT * FROM users WHERE status = 'active'").all()).results;
   if (!users.length) {
+    await sampleRates(env, now);
     await kvPutStmt(db, 'stats', stats, now).run();
     return stats;
   }
@@ -121,6 +127,7 @@ export async function runMonitor(env, now = Date.now()) {
   const push = (a, p) => (positions.get(a) || positions.set(a, []).get(a)).push(p);
   const failed = new Set(); // market ids, 'morpho-<chain>', 'morpho:<address>'
   const changesByMarket = {}; // market id -> Map(asset -> changes)
+  const reservesByMarket = new Map(); // market id -> reserves, reused for the hourly rate samples
   const writes = [];
 
   // 1) Aave V3 + Spark: reserve settings (for risk events), then every wallet's account data and assets
@@ -130,6 +137,7 @@ export async function runMonitor(env, now = Date.now()) {
       const rpcs = rpcsFor(env, m.chain);
       try {
         const reserves = await loadReserves(m, rpcs);
+        reservesByMarket.set(m.id, reserves);
         const prev = (await kvGet(db, `res:${m.id}`))?.v || {};
         const cur = {};
         const ch = new Map();
@@ -299,7 +307,25 @@ export async function runMonitor(env, now = Date.now()) {
   stats.failed = [...failed];
   writes.push(kvPutStmt(db, 'stats', stats, now));
   for (let i = 0; i < writes.length; i += 50) await db.batch(writes.slice(i, i + 50));
+
+  // 5) Hourly history samples (rates for everyone, positions for accounts with email alerts). Never blocks alerts.
+  await sampleRates(env, now, reservesByMarket);
+  try {
+    const h = await recordPositionsIfDue(env, now, walletRows, positions);
+    if (h) console.log('position samples', JSON.stringify(h));
+  } catch (e) {
+    console.log('position samples failed', e.message);
+  }
   return stats;
+}
+
+async function sampleRates(env, now, loaded) {
+  try {
+    const h = await recordRatesIfDue(env, now, loaded);
+    if (h) console.log('rate samples', JSON.stringify(h));
+  } catch (e) {
+    console.log('rate samples failed', e.message);
+  }
 }
 
 /** Every alert check for one position. Pure apart from rateHistory updates. */

@@ -2,6 +2,48 @@
 
 The newest entry is at the top. Each entry lists what changed, where, how it was verified, and what is still open.
 
+## 2026-12-04 — History storage (Phase 2)
+
+Veynt now keeps history on the server, so the dashboard can show averages and trends instead of only the current reading.
+
+### Server (`pro/src/history.js`, new; `lib/history.js`, new)
+
+- **Rate samples, hourly, for everyone:**
+  - Borrow and supply APY of every Aave V3 (5 chains) and Spark reserve, about 250 rows an hour.
+  - Reuses the reserves the monitor already reads each run, and still records when no one has email alerts on.
+  - Morpho borrow rates are added for the markets that accounts with email alerts borrow on.
+- **Position samples, hourly, for accounts with email alerts** (the only positions the server reads):
+  - Health factor, collateral and debt in USD, and interest per day, keyed by wallet and market.
+- **Retention and deletion:**
+  - Samples older than 90 days are deleted by the daily cleanup.
+  - Removing a wallet deletes its samples; deleting an account deletes all of them.
+- **Endpoints:**
+  - `GET /api/rates?keys=market:asset,…&days=` (any signed-in user, up to 40 keys and 90 days): downsampled points plus latest, 24h/7d/30d averages, 30-day min and max, 24-hour change, and which averages are still partial.
+  - `GET /api/history?days=` (plans with `historyDays` > 0, else 403 `history_plan`): health factor, collateral and debt points per position, and an estimate of interest paid so far (trapezoid sum of the hourly interest-per-day samples, gaps over 3 hours skipped).
+- **Entitlements:** `rateHistory: true` on both plans; `historyDays`: Free 0, Pro 90.
+- **Safe before the migration:** until `migrations/0003_history.sql` runs, sampling is skipped (logged), the history endpoints answer 503 `history_off`, and alerts keep working.
+- `rpcsFor` moved to `src/util.js` so the monitor and history share it. `lib/reserves.js` `loadReserves` now also returns `borrowApy` and `supplyApy`.
+
+### Dashboard
+
+- Each borrowed asset in a position's details shows a 30-day rate sparkline, 7- and 30-day averages (with "since …" while the series is young) and the 24-hour change.
+- Pro: a "Health factor since …" chart with the low, the high and a dashed liquidation line at 1.00, and "Interest paid since …: ~$X (estimate from hourly samples)".
+- Free: a one-line pointer to Plans in the same place.
+- History is fetched after a check, at most every 15 minutes (or when the borrowed assets change). If the server says history isn't set up, the dashboard stops asking until reload.
+- Plans page lists rate history (Free) and 90 days of history (Pro). Privacy policy: new "Position history" and "Rate history" items.
+
+### Verified
+
+- Unit tests: 79 in the repo (7 new for `lib/history.js`: averages, partial windows, 24-hour change, interest sum and gaps, downsampling, sparkline paths, keys).
+- New end-to-end suite against the local Worker (27 checks): plan gates, input limits, one sample per hour across five runs, points on the hour, interest estimate, rate stats, case-insensitive keys, wallet removal and re-add, 90-day pruning, account deletion, and the no-tables fallback (503 for history, monitor still runs). Account (80) and Ask Veynt (21) suites still pass.
+- Dashboard screenshots for Pro, Free, mobile (390 px) and history-off: no layout overflow, no script errors.
+
+### Still open
+
+- Run `migrations/0003_history.sql` in the D1 console, then deploy the new Worker and site.
+- Charts start empty and fill hourly; 7- and 30-day averages are labelled partial until there is that much data.
+- Next in Phase 2: Borrow Optimizer (can use the stored averages), advanced alerts.
+
 ## 2026-12-03 — Veynt Intelligence (Ask Veynt, beta)
 
 The `ANTHROPIC_API_KEY` Worker secret is set, so the assistant is built.

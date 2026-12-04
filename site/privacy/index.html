@@ -90,7 +90,7 @@
   <main>
     <div class="wrap">
       <h1>Privacy Policy</h1>
-      <p class="updated">Last updated: December 3, 2026</p>
+      <p class="updated">Last updated: December 4, 2026</p>
 
       <div class="summary">
         <p><strong>In short:</strong> Veynt needs a free account: an email and a password. We store your email, a scrambled (hashed) version of your password, the public wallet addresses you add and your settings, so they're the same in the extension, the web dashboard and email alerts. Veynt only reads public blockchain data and can never move your funds. We don't sell or share your data, and you can delete your account at any time.</p>
@@ -175,6 +175,7 @@
       <p>Veynt Pro email alerts are optional. Our server watches your account's wallets so alerts work while your browser is closed. They only run if you confirm your email and switch them on in the dashboard (beta members who signed up before accounts keep their alerts).</p>
       <ul>
         <li><strong>What we store, in addition to your account:</strong> your email alert settings, a short history of alerts sent (so you don't get repeats), and recent public price data. Never private keys, seed phrases or signatures.</li>
+        <li><strong>Position history:</strong> while email alerts are on, the server also saves an hourly sample of each watched position: its health factor, collateral and debt in dollars, and interest per day. That powers the health factor chart and the "interest paid so far" estimate in the dashboard. Samples are kept 90 days, then deleted. Removing a wallet deletes its samples; deleting your account deletes all of them.</li>
         <li><strong>Where:</strong> on Cloudflare (Workers and D1 database), which runs the service.</li>
         <li><strong>Who else receives data:</strong> public blockchain RPC providers receive the addresses you add inside read-only requests, as with the extension. Resend, our email provider, receives your email address and the alert text to deliver messages. If you turn on Morpho, Morpho's public API receives your addresses to find your Morpho markets. DefiLlama receives token addresses only, never your wallet addresses or email.</li>
         <li><strong>What we never do:</strong> sell or share your data for advertising, track you across sites, or send marketing email without your permission. Pro emails are alerts and service messages (confirmation, waitlist, important changes to Pro).</li>
@@ -190,6 +191,7 @@
       <ul>
         <li><strong>Sent:</strong> the same read-only requests the extension makes. Addresses go to the blockchain nodes (RPCs) you use, public ones by default; token contract addresses, never wallet addresses, go to DefiLlama for prices; and only if you turn Morpho on, your addresses go to Morpho's API to find your markets. Wallet and setting changes are saved to your account at api.veynt.app.</li>
         <li><strong>Notifications:</strong> if you turn on browser alerts, your browser asks permission and shows them on this device only. They only work while the page is open.</li>
+        <li><strong>Rate history:</strong> to show 7- and 30-day borrow-rate averages, the dashboard asks api.veynt.app for the rate history of the assets you borrow. The request names markets and token contracts only, never your wallet address. Our server records those public rates hourly for every Aave V3 and Spark market, whoever uses them.</li>
         <li><strong>Links:</strong> links that add wallets (veynt.app/app/#w=…) keep the addresses after the #, which browsers don't send to servers.</li>
       </ul>
 

@@ -14,6 +14,7 @@ import { portfolioSummary, exposure, concentration, positionInterest, assetsText
 import { PRESETS, runScenario, breakOrder } from './veynt/stress.js';
 import { hfLevel } from './veynt/alerts.js';
 import { api, requireAccount, logout, clearSession } from './account.js';
+import { sparkPath, rateKey } from './veynt/history.js';
 
 const OLD_KEY = 'veynt.dashboard.v1'; // before accounts: everything lived in this browser
 let KEY = 'veynt.dash';
@@ -184,7 +185,131 @@ async function doCheck(discover) {
     $('refresh').disabled = false;
     render();
     schedule();
+    loadHistory().catch((e) => console.warn('Veynt history unavailable', e.message));
   }
+}
+
+// ---------- Stored history (rates for everyone, health factor and interest for plans with history) ----------
+
+const HISTORY_EVERY_MS = 15 * 60_000; // the server samples hourly, so there's no point asking more often
+const hist = { rates: {}, ratesKeys: '', ratesAt: 0, positions: new Map(), posAt: 0, off: false };
+const historyDays = () => account?.entitlements?.historyDays || 0;
+
+/** Rate series for the assets you borrow (the first 40). */
+function borrowedKeys() {
+  const keys = new Set();
+  for (const p of allPositions()) for (const a of p.details?.assets || []) if (a.borrowedUsd > 0.01 && a.asset) keys.add(rateKey(p.chain, a.asset));
+  return [...keys].sort().slice(0, 40);
+}
+
+async function loadHistory() {
+  if (hist.off) return;
+  const now = Date.now();
+  const keys = borrowedKeys();
+  const jobs = [];
+  if (keys.length && (keys.join(',') !== hist.ratesKeys || now - hist.ratesAt > HISTORY_EVERY_MS)) {
+    jobs.push(
+      api(`/api/rates?days=30&keys=${encodeURIComponent(keys.join(','))}`).then((r) => {
+        hist.rates = r.rates || {};
+        hist.ratesKeys = keys.join(',');
+        hist.ratesAt = now;
+      }),
+    );
+  }
+  if (historyDays() > 0 && now - hist.posAt > HISTORY_EVERY_MS) {
+    jobs.push(
+      api('/api/history?days=30').then((r) => {
+        hist.positions = new Map((r.positions || []).map((x) => [x.key, x]));
+        hist.posAt = now;
+      }),
+    );
+  }
+  if (!jobs.length) return;
+  const res = await Promise.allSettled(jobs);
+  // Not set up on the server yet (migration not run): stop asking until the page reloads
+  if (res.some((r) => r.status === 'rejected' && r.reason?.code === 'history_off')) hist.off = true;
+  if (res.some((r) => r.status === 'fulfilled')) render();
+}
+
+const SVG = 'http://www.w3.org/2000/svg';
+/** A small line chart. Points are [time, value]; `floor` keeps a reference level (like 1.0) in view. */
+function sparkline(points, { width = 120, height = 28, floor = null, cls = '', label = '' } = {}) {
+  const d = sparkPath(points, width, height, { floor, pad: 2 });
+  if (!d) return '';
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(height));
+  svg.setAttribute('class', `spark ${cls}`.trim());
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', label);
+  // A floor the data never goes below sits on the bottom edge: draw it (health factor 1.0 = liquidation)
+  if (floor !== null && points.every(([, v]) => v >= floor)) {
+    const base = document.createElementNS(SVG, 'line');
+    for (const [k, v] of Object.entries({ x1: 2, x2: width - 2, y1: height - 2, y2: height - 2, class: 'floor' })) base.setAttribute(k, String(v));
+    svg.append(base);
+  }
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('d', d);
+  svg.append(path);
+  return svg;
+}
+
+const pct = (n) => `${n.toFixed(n >= 10 ? 1 : 2)}%`;
+const dayText = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+/** "7d avg 4.81% · 30d avg 5.02%" and a 30-day sparkline for one borrowed asset. */
+function rateHistoryLine(p, a) {
+  const h = hist.rates[rateKey(p.chain, a.asset)];
+  if (!h?.stats) return '';
+  const st = h.stats;
+  const parts = [];
+  const since = ` since ${dayText(st.since)}`;
+  if (st.partial.includes('avg7d')) parts.push(`avg ${pct(st.avg7d)}${since}`);
+  else {
+    parts.push(`7d avg ${pct(st.avg7d)}`);
+    parts.push(`30d avg ${pct(st.avg30d)}${st.partial.includes('avg30d') ? ` (${since.trim()})` : ''}`);
+  }
+  if (st.change24h !== null && Math.abs(st.change24h) >= 0.05) parts.push(`${st.change24h > 0 ? '+' : '−'}${Math.abs(st.change24h).toFixed(2)} pts in 24h`);
+  return el('div', { class: 'a-hist' },
+    sparkline(h.points, { width: 96, height: 22, cls: 'rate-spark', label: `${a.symbol} borrow rate history` }),
+    el('span', { text: parts.join(' · ') }),
+  );
+}
+
+/** Health factor over time and interest paid so far, for plans with history. */
+function positionHistory(p, key) {
+  if (historyDays() <= 0) {
+    return el('div', { class: 'tool hist-box' },
+      el('div', { class: 'p-title', text: 'History' }),
+      el('div', { class: 'hint' }, 'Health factor over time and interest paid so far come with Veynt Pro. ', el('a', { href: PLANS_URL, text: 'See plans' })),
+    );
+  }
+  const h = hist.positions.get(key);
+  if (!h || h.samples < 2) {
+    return el('div', { class: 'tool hist-box' },
+      el('div', { class: 'p-title', text: 'History' }),
+      el('div', { class: 'hint', text: account?.pro?.status === 'active' ? 'Veynt records this position every hour. The chart appears after a couple of hours.' : 'Veynt records history every hour while email alerts are on.' }),
+    );
+  }
+  const hf = h.points.filter(([, v]) => v !== null).map(([t, v]) => [t, Math.min(v, 5)]);
+  if (hf.length < 2) return '';
+  const lo = Math.min(...hf.map(([, v]) => v));
+  const hi = Math.max(...hf.map(([, v]) => v));
+  return el('div', { class: 'tool hist-box' },
+    el('div', { class: 'p-title', text: `Health factor since ${dayText(h.since)}` }),
+    el('div', { class: 'hist-row' },
+      sparkline(hf, { width: 260, height: 48, floor: 1, cls: 'hf-spark', label: 'Health factor history' }),
+      el('div', { class: 'hist-figs' },
+        el('div', {}, el('b', { text: 'Low ' }), hfText(lo)),
+        el('div', {}, el('b', { text: 'High ' }), hi >= 5 ? '5+' : hfText(hi)),
+        el('div', { class: 'muted', text: 'Bottom line: 1.00, liquidation' }),
+      ),
+    ),
+    h.interestPaidUsd > 0
+      ? el('div', { class: 'a-line' }, `Interest paid since ${dayText(h.since)}: `, el('strong', { text: `~${usdc(h.interestPaidUsd)}` }), el('span', { class: 'muted', text: ' (estimate from hourly samples)' }))
+      : '',
+  );
 }
 
 /** Check again after the user's interval. Browsers slow timers in background tabs, so we also check on return. */
@@ -710,6 +835,7 @@ function detailsPanel(p, key) {
         a.borrowedUsd > 0.01
           ? el('div', { class: 'a-line' }, `Borrowed ${fmtAmt(a.borrowed)} · ${usd(a.borrowedUsd)} · `, el('span', { class: a.rateWarning ? 'rate hot' : 'rate', text: `${a.borrowApy.toFixed(1)}% APY` }))
           : '',
+        a.borrowedUsd > 0.01 ? rateHistoryLine(p, a) : '',
         a.liq
           ? el('div', { class: 'a-liq' }, `Liquidated if ${a.symbol} ${a.liq.direction === 'down' ? 'falls' : 'rises'} to `, el('strong', { text: fmtPrice(a.liq.price) }), ` (${signed(a.liq.changePct)})${a.liq.othersMove ? ', if other prices hold' : ''}`)
           : '',
@@ -722,6 +848,7 @@ function detailsPanel(p, key) {
     thresholdsEstimated(model) ? el('div', { class: 'hint', text: `${p.protocol} reports a combined liquidation threshold that differs from the assets’ own (for example in eMode), so the per-asset thresholds and liquidation prices here are scaled to match it: estimates.` }) : '',
   ));
   if (!(model.D > 0)) return panel;
+  panel.append(positionHistory(p, key));
 
   // What-if: move every non-stable price
   const now = hfAfterMove(model, assets, 0);

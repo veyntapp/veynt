@@ -5,6 +5,7 @@ import { sendEmail, welcomeEmail, testEmail, accountVerifyEmail, resetPasswordEm
 import { runMonitor, siteLinks, userSettings, DEFAULT_SETTINGS } from './monitor.js';
 import { ENTITLEMENTS, PLAN_NAMES, planOf, MAX_WALLETS } from './plans.js';
 import { ask } from './ai.js';
+import { ratesApi, historyApi, forgetPositions } from './history.js';
 import { hashPassword, checkPassword, passwordProblem, createSession, sessionUser, appSettings, cleanAppSettings } from './auth.js';
 
 const SIGNUP_CARRYOVER = 5; // wallets an extension from before accounts (up to 5, kept in the browser) may bring along at signup
@@ -46,6 +47,10 @@ function checkWalletLimit(next, current, plan) {
   );
 }
 
+const removedAddresses = (before, after) => {
+  const keep = new Set(after.map((w) => w.address.toLowerCase()));
+  return before.map((w) => w.address.toLowerCase()).filter((a) => !keep.has(a));
+};
 const walletsOf = async (env, userId) => (await env.DB.prepare('SELECT address, label FROM wallets WHERE user_id = ? ORDER BY rowid').bind(userId).all()).results;
 
 function cleanWallets(list, { allowEmpty = false, max = MAX_WALLETS } = {}) {
@@ -150,18 +155,22 @@ async function me(request, env) {
       env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id),
       env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id),
     ]);
+    await forgetPositions(env, user.id);
     return json(env, { ok: true, deleted: true });
   }
 
   if (request.method === 'PUT') {
     let body;
+    let removed = [];
     try {
       body = await readBody(request);
       const settings = cleanSettings(body.settings || {}, userSettings(user));
       const stmts = [env.DB.prepare('UPDATE users SET settings = ? WHERE id = ?').bind(JSON.stringify(settings), user.id)];
       if (body.wallets) {
         const wallets = cleanWallets(body.wallets);
-        checkWalletLimit(wallets, await walletsOf(env, user.id), planOf(user));
+        const before = await walletsOf(env, user.id);
+        checkWalletLimit(wallets, before, planOf(user));
+        removed = removedAddresses(before, wallets);
         stmts.push(env.DB.prepare('DELETE FROM wallets WHERE user_id = ?').bind(user.id));
         for (const w of wallets) stmts.push(env.DB.prepare('INSERT INTO wallets (user_id, address, label) VALUES (?, ?, ?)').bind(user.id, w.address, w.label));
       }
@@ -171,6 +180,7 @@ async function me(request, env) {
     } catch (e) {
       return json(env, { error: e.message, ...(e.code ? { code: e.code } : {}) }, 400);
     }
+    if (removed.length) await forgetPositions(env, user.id, removed);
   }
 
   const fresh = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first();
@@ -379,6 +389,7 @@ async function account(request, env) {
     await env.DB.batch(
       ['wallets', 'user_state', 'sessions'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(user.id)).concat(env.DB.prepare('DELETE FROM users WHERE id = ?').bind(user.id)),
     );
+    await forgetPositions(env, user.id);
     return json(env, { ok: true, deleted: true });
   }
 
@@ -386,11 +397,14 @@ async function account(request, env) {
     let body;
     const stmts = [];
     let welcome = null;
+    let removed = [];
     try {
       body = await readBody(request);
       if (body.wallets !== undefined) {
         const wallets = cleanWallets(body.wallets, { allowEmpty: true });
-        checkWalletLimit(wallets, await walletsOf(env, user.id), planOf(user));
+        const before = await walletsOf(env, user.id);
+        checkWalletLimit(wallets, before, planOf(user));
+        removed = removedAddresses(before, wallets);
         stmts.push(env.DB.prepare('DELETE FROM wallets WHERE user_id = ?').bind(user.id));
         for (const w of wallets) stmts.push(env.DB.prepare('INSERT INTO wallets (user_id, address, label) VALUES (?, ?, ?)').bind(user.id, w.address, w.label));
       }
@@ -415,6 +429,7 @@ async function account(request, env) {
     } catch (e) {
       return json(env, { error: e.message, ...(e.code ? { code: e.code } : {}) }, 400);
     }
+    if (removed.length) await forgetPositions(env, user.id, removed);
     if (welcome) {
       const fresh = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first();
       const wallets = (await env.DB.prepare('SELECT address, label FROM wallets WHERE user_id = ?').bind(user.id).all()).results;
@@ -477,6 +492,8 @@ async function route(request, env) {
     if (p === '/api/account/verify' && m === 'POST') return await resendVerify(request, env);
     if (p === '/api/account/test-email' && m === 'POST') return await accountTestEmail(request, env);
     if (p === '/api/ask' && m === 'POST') return await ask(request, env);
+    if (p === '/api/rates' && m === 'GET') return await ratesApi(request, env, url);
+    if (p === '/api/history' && m === 'GET') return await historyApi(request, env, url);
     if (p === '/api/signup' && m === 'POST') return await legacySignup(env);
     if (p === '/api/verify' && m === 'GET') return await verify(url, env);
     if (p === '/api/me' && ['GET', 'PUT', 'DELETE'].includes(m)) return await me(request, env);

@@ -485,6 +485,64 @@ console.log('predict.js (Pro)');
   });
 }
 
+{
+  const { rateStats, accruedInterest, downsample, sparkPath, rateKey, HOUR, DAY } = await import('../lib/history.js');
+  console.log('\nhistory.js');
+  const now = Date.UTC(2026, 11, 4, 12);
+  // 40 days of hourly samples: 4% until 10 days ago, then 6%
+  const series = [];
+  for (let t = now - 40 * DAY; t <= now; t += HOUR) series.push([t, t < now - 10 * DAY ? 4 : 6]);
+  test('rate averages over 24 hours, 7 and 30 days', () => {
+    const s = rateStats(series, now);
+    assert.equal(s.latest, 6);
+    assert.equal(s.avg24h, 6);
+    assert.equal(s.avg7d, 6);
+    assert.ok(Math.abs(s.avg30d - (4 * 480 + 6 * 241) / 721) < 1e-9, String(s.avg30d)); // 20 days at 4%, 10 at 6%
+    assert.equal(s.min30d, 4);
+    assert.equal(s.max30d, 6);
+    assert.equal(s.change24h, 0);
+    assert.deepEqual(s.partial, []);
+  });
+  test('a young series says which averages are partial', () => {
+    const s = rateStats(series.filter(([t]) => t >= now - 3 * DAY), now);
+    assert.deepEqual(s.partial, ['avg7d', 'avg30d']);
+    assert.equal(s.since, now - 3 * DAY);
+    assert.equal(rateStats([], now), null);
+    assert.equal(rateStats([[now, NaN]], now), null);
+  });
+  test('24 hour change compares with the last sample a day old', () => {
+    const pts = [[now - 2 * DAY, 3], [now - DAY - HOUR, 5], [now, 4.5]];
+    assert.equal(rateStats(pts, now).change24h, -0.5);
+    assert.equal(rateStats([[now - HOUR, 5], [now, 4]], now).change24h, null);
+  });
+  test('interest paid: trapezoid sum, gaps add nothing', () => {
+    const pts = [];
+    for (let t = 0; t <= DAY; t += HOUR) pts.push([t, 24]); // $24/day for a day
+    assert.ok(Math.abs(accruedInterest(pts) - 24) < 1e-9);
+    assert.ok(Math.abs(accruedInterest([[0, 10], [HOUR, 14]]) - 0.5) < 1e-9); // mean 12/day for an hour
+    assert.equal(accruedInterest([[0, 24], [10 * HOUR, 24]]), 0); // 10 hours without samples: not counted
+    assert.equal(accruedInterest([[0, 24]]), 0);
+  });
+  test('downsample keeps at most max points and averages each bucket', () => {
+    const d = downsample(series, 100);
+    assert.ok(d.length <= 100 && d.length > 90);
+    assert.equal(d[d.length - 1][0], now);
+    assert.equal(d[0][1], 4);
+    assert.deepEqual(downsample([[2, 1], [1, 3]]), [[1, 3], [2, 1]]);
+    assert.deepEqual(downsample([[0, 1, null], [1, 3, 5]], 1), [[1, 2, 5]]);
+  });
+  test('sparkline path fits the box; floor widens the range', () => {
+    const p = sparkPath([[0, 1], [1, 3]], 100, 20, { pad: 0 });
+    assert.equal(p, 'M0.0 20.0 L100.0 0.0');
+    assert.equal(sparkPath([[0, 2], [1, 2]], 100, 20, { pad: 0, floor: 1 }), 'M0.0 0.0 L100.0 0.0');
+    assert.equal(sparkPath([[0, 2]], 100, 20), '');
+    assert.equal(sparkPath([[0, 2], [1, Infinity], [2, 2]], 100, 20).split('L').length, 2);
+  });
+  test('rate keys are lower case market:asset', () => {
+    assert.equal(rateKey('morpho-base-ab12cd34', '0xABCDEF0000000000000000000000000000000001'), 'morpho-base-ab12cd34:0xabcdef0000000000000000000000000000000001');
+  });
+}
+
 // The veynt.app dashboard and calculator run a copy of lib/ (site/js/veynt/). Keep it identical: npm run sync-site
 {
   const { readdirSync, readFileSync, existsSync } = await import('node:fs');

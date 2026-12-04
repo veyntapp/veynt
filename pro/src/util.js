@@ -100,3 +100,6 @@ main{max-width:520px;padding:32px;background:#121821;border:1px solid #222c39;bo
     { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } },
   );
 }
+
+/** Your own RPC first (optional secret like RPC_ETHEREUM), then the public ones. */
+export const rpcsFor = (env, chain) => [env[`RPC_${chain.id.toUpperCase()}`], ...chain.rpcs].filter(Boolean);
